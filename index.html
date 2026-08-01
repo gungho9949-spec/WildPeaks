@@ -1,0 +1,1247 @@
+<!-- 카카오맵 도메인: https://wildpeaks.vercel.app (카카오 개발자센터에 반드시 등록할 것) -->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WildPeaks 와일드피크스</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="text/javascript" src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=28bac2696bc8d416ce3d2f349581838e&libraries=clusterer"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { overflow: hidden; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+body { font-family: 'Noto Sans KR', sans-serif; background: #f4f6f8; color: #1a1a1a; height: 100vh; display: flex; flex-direction: column; overflow: hidden; scrollbar-width: none; }
+body::-webkit-scrollbar { display: none; }
+
+/* 헤더 */
+header {
+  height: 56px; background: #fff; border-bottom: 1px solid #e5e7eb;
+  display: flex; align-items: center; padding: 0 20px; gap: 10px;
+  flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  overflow: visible; transition: height .3s ease, opacity .3s ease, box-shadow .3s ease;
+  position: sticky; top: 0; z-index: 100;
+}
+.logo-icon { font-size: 24px; }
+.logo-wrap { cursor: pointer; display: flex; align-items: center; gap: 10px; }
+.logo-wrap:hover .logo-text { color: #22c55e; }
+.logo-text { font-size: 18px; font-weight: 700; color: #1a1a1a; transition: color .2s; }
+.logo-sub { font-size: 11px; color: #9ca3af; margin-top: 1px; }
+.count-badge {
+  background: #f0fdf4; color: #16a34a;
+  border: 1px solid #bbf7d0; border-radius: 99px;
+  padding: 3px 12px; font-size: 12px; font-weight: 600;
+}
+.search-wrap {
+  margin-left: auto; position: relative; flex-shrink: 0;
+}
+.search-input-row {
+  display: flex; align-items: center;
+  background: #f4f6f8; border: 1.5px solid #e5e7eb;
+  border-radius: 10px; padding: 0 12px; gap: 6px;
+  transition: border-color .2s;
+}
+.search-input-row:focus-within { border-color: #22c55e; background: #fff; }
+.search-icon { font-size: 14px; color: #9ca3af; flex-shrink: 0; }
+.search-input {
+  border: none; background: transparent; outline: none;
+  font-size: 16px; font-family: inherit; color: #1a1a1a;
+  width: 200px; height: 34px;
+}
+.search-input::placeholder { color: #9ca3af; }
+.search-dropdown {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+  background: #fff; border: 1.5px solid #e5e7eb; border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.10); z-index: 9999; overflow: hidden;
+}
+.search-dropdown.open { display: block; }
+.search-item {
+  padding: 11px 14px; cursor: pointer; transition: background .15s;
+  border-bottom: 1px solid #f3f4f6;
+}
+.search-item:last-child { border-bottom: none; }
+.search-item:hover { background: #f0fdf4; }
+.search-item-name { font-size: 13px; font-weight: 700; color: #1a1a1a; }
+.search-item-region { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+.search-empty { padding: 14px; text-align: center; font-size: 13px; color: #9ca3af; }
+
+/* 메인 */
+.main { display: flex; flex: 1; overflow: hidden; }
+
+/* 사이드바 */
+#sidebar {
+  width: 340px; min-width: 340px; background: #fff;
+  border-right: 1px solid #e5e7eb; overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 2px 0 8px rgba(0,0,0,.04);
+}
+#sidebar::-webkit-scrollbar { width: 4px; }
+#sidebar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+
+/* 지도 */
+.map-wrap { flex: 1; position: relative; }
+#map { width: 100%; height: 100%; }
+.locate-btn {
+  position: fixed; bottom: 90px; right: 16px; z-index: 1100;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #fff; border: none; cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0,0,0,.18);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; transition: box-shadow .2s, transform .15s;
+}
+.locate-btn:hover { box-shadow: 0 4px 16px rgba(34,197,94,.28); transform: scale(1.07); }
+.locate-btn:active { transform: scale(.95); }
+
+/* 웰컴 */
+#welcome {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; height: 100%; padding: 32px 24px;
+  text-align: center; gap: 10px;
+}
+#welcome .ico { font-size: 52px; }
+#welcome h2 { font-size: 16px; font-weight: 700; color: #1a1a1a; }
+#welcome p { font-size: 13px; color: #6b7280; line-height: 1.75; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+.chip {
+  background: #f0fdf4; color: #16a34a;
+  border: 1px solid #bbf7d0; border-radius: 99px;
+  padding: 4px 12px; font-size: 11px; font-weight: 600;
+}
+
+/* 상세 패널 */
+#detail { display: none; flex-direction: column; }
+
+/* 산 헤더 */
+.d-head { padding: 16px 16px 14px; border-bottom: 1px solid #f3f4f6; }
+.d-top { display: flex; align-items: flex-start; gap: 12px; }
+.d-icon { font-size: 34px; line-height: 1; }
+.d-info { flex: 1; min-width: 0; }
+.d-name { font-size: 16px; font-weight: 700; color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-region { font-size: 12px; color: #9ca3af; margin-top: 3px; }
+.d-rating { font-size: 12px; color: #f59e0b; margin-top: 4px; font-weight: 600; }
+.d-temp { font-size: 26px; font-weight: 700; color: #1a1a1a; flex-shrink: 0; }
+.d-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+.tag {
+  background: #f9fafb; color: #374151;
+  border: 1px solid #e5e7eb; border-radius: 6px;
+  padding: 2px 8px; font-size: 11px; font-weight: 500;
+}
+
+/* 탭 */
+.tabs {
+  display: flex; border-bottom: 1px solid #e5e7eb;
+  background: #fff; position: sticky; top: 0; z-index: 5;
+}
+.tab {
+  flex: 1; padding: 11px 4px; font-size: 13px; font-weight: 600;
+  color: #9ca3af; background: none; border: none;
+  border-bottom: 2px solid transparent; cursor: pointer; transition: all .2s;
+}
+.tab.on { color: #22c55e; border-bottom-color: #22c55e; }
+.tab:hover:not(.on) { color: #374151; }
+
+/* 패널 */
+.panel { padding: 16px; display: none; }
+.panel.on { display: block; }
+
+/* 날씨 */
+.w-card {
+  background: #f9fafb; border: 1px solid #e5e7eb;
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+}
+.w-main { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.w-big-icon { font-size: 46px; line-height: 1; }
+.w-temp-big { font-size: 32px; font-weight: 700; color: #1a1a1a; }
+.w-desc { font-size: 13px; color: #6b7280; margin-top: 2px; }
+.w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.w-row { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #4b5563; }
+/* 등산 날씨 지수 (골프노노 .golf-index 를 이름만 치환, 스타일 100% 동일) */
+.hike-index {
+  background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+  border: 1px solid #bbf7d0; border-radius: 12px;
+  padding: 12px 14px; margin-bottom: 12px;
+}
+.hike-index-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.hike-index-title { font-size: 12px; font-weight: 700; color: #15803d; }
+.hike-index-score { font-size: 20px; font-weight: 800; color: #15803d; }
+.hike-index-bar { height: 7px; background: #d1fae5; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.hike-index-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #22c55e, #16a34a); transition: width .6s; }
+.hike-index-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.hike-index-tag { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+.git-good { background: #dcfce7; color: #15803d; }
+.git-warn { background: #fef9c3; color: #854d0e; }
+.git-bad  { background: #fee2e2; color: #991b1b; }
+/* 레이더 토글 */
+.radar-toggle { display: flex; gap: 6px; margin-bottom: 8px; }
+.r-btn {
+  flex: 1; padding: 7px 4px; border: 1.5px solid #e5e7eb; background: #fff;
+  border-radius: 8px; font-size: 12px; font-weight: 600; color: #6b7280;
+  cursor: pointer; transition: all .18s;
+}
+.r-btn.on { background: #22c55e; border-color: #22c55e; color: #fff; }
+.section-label {
+  font-size: 13px; font-weight: 600; color: #374151;
+  margin: 14px 0 8px; padding-bottom: 6px;
+  border-bottom: 1px solid #f3f4f6;
+}
+.cctv-select {
+  width: 100%; padding: 8px 12px; border: 1.5px solid #e5e7eb;
+  border-radius: 8px; font-size: 13px; font-family: inherit;
+  background: #fff; color: #1a1a1a; margin-bottom: 10px; cursor: pointer;
+  appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%239ca3af' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.cctv-select:focus { outline: none; border-color: #22c55e; }
+.cctv-player-wrap {
+  position: relative; width: 100%; background: #111;
+  border-radius: 8px; overflow: hidden; margin-bottom: 6px;
+}
+.cctv-player-wrap video { width: 100%; height: 175px; display: block; object-fit: cover; }
+.cctv-overlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,.65);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #fff; font-size: 13px; gap: 10px; transition: opacity .3s;
+}
+.cctv-overlay.hidden { display: none; }
+.cctv-spinner {
+  width: 26px; height: 26px; border: 3px solid rgba(255,255,255,.25);
+  border-top-color: #22c55e; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.cctv-meta { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+
+/* 맛집 */
+.food-card {
+  background: #fff; border: 1.5px solid #e5e7eb;
+  border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.05); cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+}
+.food-card:hover { border-color: #22c55e; box-shadow: 0 2px 10px rgba(34,197,94,.12); }
+.food-card.hl { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+.food-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.rank {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 700; flex-shrink: 0;
+  background: #22c55e; color: #fff;
+}
+.food-info { flex: 1; min-width: 0; }
+.food-name { font-size: 14px; font-weight: 700; color: #1a1a1a; }
+.food-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+.food-price { font-size: 13px; font-weight: 700; color: #22c55e; flex-shrink: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.badge {
+  background: #f0fdf4; color: #16a34a;
+  border: 1px solid #bbf7d0; border-radius: 99px;
+  padding: 2px 8px; font-size: 10px; font-weight: 600;
+}
+.food-btns { display: flex; gap: 6px; }
+.kakao-dir-btn {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  flex: 1; padding: 9px 6px; background: #fee500; color: #391b1b;
+  font-weight: 700; font-size: 11px; border: none; border-radius: 8px;
+  cursor: pointer; transition: opacity .2s;
+}
+.kakao-dir-btn:hover { opacity: .85; }
+.naver-info-btn {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  flex: 1; padding: 9px 6px; background: #03c75a; color: #fff;
+  font-weight: 700; font-size: 11px; border: none; border-radius: 8px;
+  cursor: pointer; transition: opacity .2s;
+}
+.naver-info-btn:hover { opacity: .85; }
+.food-loading { text-align: center; padding: 24px; color: #9ca3af; font-size: 13px; }
+.food-note { text-align: center; font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+/* 등산로 카드 (food-card CSS 재사용, 클래스명만 trail-card) */
+.trail-card {
+  background: #fff; border: 1.5px solid #e5e7eb;
+  border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.05); cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+}
+.trail-card:hover { border-color: #22c55e; box-shadow: 0 2px 10px rgba(34,197,94,.12); }
+.trail-name { font-size: 14px; font-weight: 700; color: #1a1a1a; }
+.trail-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+.trail-level { font-size: 13px; font-weight: 700; flex-shrink: 0; }
+
+.mini-weather { display: flex; gap: 8px; margin-top: 16px; }
+.mini-chip {
+  flex: 1; background: #f9fafb; border: 1px solid #e5e7eb;
+  border-radius: 10px; padding: 10px 8px; text-align: center;
+}
+.mini-chip-icon { font-size: 18px; margin-bottom: 4px; }
+.mini-chip-val { font-size: 12px; color: #4b5563; font-weight: 500; }
+
+/* 모바일 */
+@media (max-width: 767px) {
+  .locate-btn { position: fixed !important; bottom: 24px !important; right: 16px !important; z-index: 1100 !important; }
+  #sidebar { display: none; }
+  #map { width: 100%; }
+  #sheet {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: #fff; border-radius: 20px 20px 0 0;
+    transform: translateY(100%); transition: transform .3s cubic-bezier(.32,.72,0,1);
+    z-index: 1000; height: 85vh; max-height: 85vh; overflow: hidden;
+    box-shadow: 0 -4px 24px rgba(0,0,0,.12);
+    padding-bottom: env(safe-area-inset-bottom);
+    display: flex; flex-direction: column;
+  }
+  #sheet.open { transform: translateY(0); }
+  #sheet .panel { flex: 1; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+  #sheet .panel.on { display: block; }
+  .sheet-handle {
+    width: 44px; height: 5px; background: #d1d5db; border-radius: 3px;
+    margin: 12px auto 4px; cursor: grab;
+  }
+  .sheet-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #9ca3af; font-size: 20px; cursor: pointer; }
+  .search-input { width: 130px; }
+}
+@media (min-width: 768px) { #sheet { display: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap" onclick="goHome()">
+    <span class="logo-icon">🏔️</span>
+    <div>
+      <div class="logo-text">WildPeaks</div>
+      <div class="logo-sub">대한민국 명산 · 실시간 날씨</div>
+    </div>
+  </div>
+  <div class="search-wrap" id="search-wrap">
+    <div class="search-input-row">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="search-input" type="text" placeholder="산 이름 검색..." autocomplete="off">
+    </div>
+    <div class="search-dropdown" id="search-dropdown"></div>
+  </div>
+  <span class="count-badge" id="cnt">0개</span>
+</header>
+
+<div class="main">
+
+  <div id="sidebar">
+    <div id="welcome">
+      <div class="ico">🗺️</div>
+      <h2>산을 선택하세요</h2>
+      <p>지도의 녹색 마커를 클릭하면<br>날씨와 맛집 정보를 확인할 수 있어요.</p>
+      <div class="chips">
+        <span class="chip">⛅ 날씨</span>
+        <span class="chip">🍽️ 맛집 Top3</span>
+        <span class="chip">🌬️ Windy</span>
+      </div>
+    </div>
+
+    <div id="detail">
+      <div class="d-head">
+        <div class="d-top">
+          <div class="d-icon" id="d-icon">⛅</div>
+          <div class="d-info">
+            <div class="d-name" id="d-name"></div>
+            <div class="d-region" id="d-region"></div>
+            <div class="d-rating" id="d-rating"></div>
+          </div>
+          <div class="d-temp" id="d-temp"></div>
+        </div>
+        <div class="d-tags" id="d-tags"></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab on" onclick="tab('weather')" id="t-weather">🌤 날씨·현장</button>
+        <button class="tab" onclick="tab('trail')" id="t-trail">🥾 등산로</button>
+        <button class="tab" onclick="tab('food')" id="t-food">🍽️ 맛집</button>
+      </div>
+
+      <div class="panel on" id="p-weather">
+        <div class="w-card">
+          <div class="w-main">
+            <span class="w-big-icon" id="w-icon">⛅</span>
+            <div>
+              <div class="w-temp-big" id="w-temp">–°C</div>
+              <div class="w-desc" id="w-desc">–</div>
+            </div>
+          </div>
+          <div class="w-grid">
+            <div class="w-row">💨 <span id="w-wind">–</span></div>
+            <div class="w-row">💧 <span id="w-hum">–</span></div>
+            <div class="w-row">🌧️ <span id="w-rain">–</span></div>
+            <div class="w-row">☀️ <span id="w-uv">–</span></div>
+            <div class="w-row">👁 <span id="w-vis">–</span></div>
+          </div>
+        </div>
+        <div id="hike-index-card"></div>
+        <div class="mini-weather">
+          <div class="mini-chip"><div class="mini-chip-icon">🌅</div><div class="mini-chip-val" id="sunrise-val">–</div></div>
+          <div class="mini-chip"><div class="mini-chip-icon">🌇</div><div class="mini-chip-val" id="sunset-val">–</div></div>
+        </div>
+
+        <div class="section-label">🌧️ 비·바람 예보 레이더 (등산 특화)</div>
+        <div class="radar-toggle">
+          <button class="r-btn" onclick="setRadarOverlay('wind','windy-iframe',this)">🌬️ 바람</button>
+          <button class="r-btn on" onclick="setRadarOverlay('rain','windy-iframe',this)">🌧️ 강수</button>
+          <button class="r-btn" onclick="setRadarOverlay('temp','windy-iframe',this)">🌡️ 기온</button>
+        </div>
+        <iframe id="windy-iframe" frameborder="0" style="width:100%;height:220px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+        <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:14px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
+
+        <div class="section-label">📹 인근 도로 CCTV 실시간</div>
+        <select class="cctv-select" id="cctv-select"><option>산을 먼저 선택하세요</option></select>
+        <div class="cctv-player-wrap">
+          <video id="cctv-video" muted playsinline webkit-playsinline tabindex="-1"></video>
+          <div class="cctv-overlay hidden" id="cctv-overlay">
+            <div class="cctv-spinner" id="cctv-spinner"></div>
+            <span id="cctv-overlay-msg">CCTV 불러오는 중...</span>
+            <button id="cctv-retry-btn" onclick="retryCctv(false)" style="display:none;background:#22c55e;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">🔄 다시 시도</button>
+          </div>
+        </div>
+        <div class="cctv-meta" id="cctv-meta"></div>
+        <a id="cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;margin-top:8px;">🏞️ 국립공원 실시간영상 보기</a>
+      </div>
+      <div class="panel" id="p-trail"><div id="trail-list"></div></div>
+      <div class="panel" id="p-food"><div id="food-list"></div></div>
+    </div>
+  </div>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <button class="locate-btn" onclick="locateMe()" title="내 위치">📍</button>
+  </div>
+</div>
+
+<!-- 모바일 바텀시트 -->
+<div id="sheet">
+  <div class="sheet-handle"></div>
+  <button class="sheet-close" onclick="closeSheet()">✕</button>
+  <div class="d-head" style="margin-top:8px;">
+    <div class="d-top">
+      <div class="d-icon" id="s-icon">⛅</div>
+      <div class="d-info">
+        <div class="d-name" id="s-name"></div>
+        <div class="d-region" id="s-region"></div>
+      </div>
+      <div class="d-temp" id="s-temp"></div>
+    </div>
+    <div class="d-tags" id="s-tags"></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="stab('weather')" id="st-weather">🌤 날씨·현장</button>
+    <button class="tab" onclick="stab('trail')" id="st-trail">🥾 등산로</button>
+    <button class="tab" onclick="stab('food')" id="st-food">🍽️ 맛집</button>
+  </div>
+
+  <div class="panel on" id="sp-weather">
+    <div class="w-card">
+      <div class="w-main">
+        <span class="w-big-icon" id="sw-icon">⛅</span>
+        <div>
+          <div class="w-temp-big" id="sw-temp">–°C</div>
+          <div class="w-desc" id="sw-desc">–</div>
+        </div>
+      </div>
+      <div class="w-grid">
+        <div class="w-row">💨 <span id="sw-wind">–</span></div>
+        <div class="w-row">💧 <span id="sw-hum">–</span></div>
+        <div class="w-row">🌧️ <span id="sw-rain">–</span></div>
+        <div class="w-row">☀️ <span id="sw-uv">–</span></div>
+        <div class="w-row">👁 <span id="sw-vis">–</span></div>
+      </div>
+    </div>
+    <div id="s-hike-index-card"></div>
+    <div class="mini-weather">
+      <div class="mini-chip"><div class="mini-chip-icon">🌅</div><div class="mini-chip-val" id="s-sunrise-val">–</div></div>
+      <div class="mini-chip"><div class="mini-chip-icon">🌇</div><div class="mini-chip-val" id="s-sunset-val">–</div></div>
+    </div>
+
+    <div class="section-label">🌧️ 비·바람 예보 레이더 (등산 특화)</div>
+    <div class="radar-toggle">
+      <button class="r-btn" onclick="setRadarOverlay('wind','s-windy-iframe',this)">🌬️ 바람</button>
+      <button class="r-btn on" onclick="setRadarOverlay('rain','s-windy-iframe',this)">🌧️ 강수</button>
+      <button class="r-btn" onclick="setRadarOverlay('temp','s-windy-iframe',this)">🌡️ 기온</button>
+    </div>
+    <iframe id="s-windy-iframe" frameborder="0" style="width:100%;height:180px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+    <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:14px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
+
+    <div class="section-label">📹 인근 도로 CCTV 실시간</div>
+    <select class="cctv-select" id="s-cctv-select"><option>산을 먼저 선택하세요</option></select>
+    <div class="cctv-player-wrap">
+      <video id="s-cctv-video" muted playsinline webkit-playsinline tabindex="-1"></video>
+      <div class="cctv-overlay hidden" id="s-cctv-overlay">
+        <div class="cctv-spinner" id="s-cctv-spinner"></div>
+        <span id="s-cctv-overlay-msg">CCTV 불러오는 중...</span>
+        <button id="s-cctv-retry-btn" onclick="retryCctv(true)" style="display:none;background:#22c55e;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">🔄 다시 시도</button>
+      </div>
+    </div>
+    <div class="cctv-meta" id="s-cctv-meta"></div>
+    <a id="s-cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;margin-top:8px;">🏞️ 국립공원 실시간영상 보기</a>
+  </div>
+  <div class="panel" id="sp-trail"><div id="s-trail-list"></div></div>
+  <div class="panel" id="sp-food"><div id="s-food-list"></div></div>
+</div>
+
+<script>
+// [1단계 임시 데이터] tier1 명산 20개 하드코딩
+// 주의: 아래 좌표/고도는 2단계에서 공공데이터포털 CSV로 검증·교체될 임시값입니다.
+// trails(코스명/거리/시간/난이도)도 마찬가지로 대표 코스 이름은 실제 등산로이지만,
+// 정확한 거리·소요시간은 국립공원공단 탐방로 데이터로 아직 검증되지 않은 잠정치입니다.
+const MOUNTAINS = [
+  { id:'hallasan',   name:'한라산', region:'제주특별자치도 제주시',   lat:33.3617, lng:126.5292, alt:1947, type:'국립공원', rating:4.9, tier:1, tags:['1947m','국립공원'],
+    trails:[{ name:'성판악 코스', dist:'9.6km', time:'4시간30분', level:'중급', desc:'가장 완만하나 거리가 길다' },
+            { name:'관음사 코스', dist:'8.7km', time:'5시간', level:'고급', desc:'경사가 급하고 조망이 뛰어남' }] },
+  { id:'seoraksan',  name:'설악산', region:'강원특별자치도 속초시',   lat:38.1194, lng:128.4656, alt:1708, type:'국립공원', rating:4.9, tier:1, tags:['1708m','국립공원'],
+    trails:[{ name:'오색 코스', dist:'5.0km', time:'3시간30분', level:'고급', desc:'대청봉 최단 코스, 경사 급함' },
+            { name:'설악동-비선대 코스', dist:'11.0km', time:'8시간', level:'고급', desc:'천불동계곡 경유, 장거리 코스' }] },
+  { id:'jirisan',    name:'지리산', region:'경상남도 산청군',         lat:35.3372, lng:127.7306, alt:1915, type:'국립공원', rating:4.8, tier:1, tags:['1915m','국립공원'],
+    trails:[{ name:'중산리 코스', dist:'5.4km', time:'5시간', level:'고급', desc:'천왕봉 최단 코스' },
+            { name:'백무동 코스', dist:'6.5km', time:'5시간30분', level:'고급', desc:'장터목대피소 경유' }] },
+  { id:'bukhansan',  name:'북한산', region:'서울특별시 강북구',       lat:37.6584, lng:126.9770, alt:836,  type:'국립공원', rating:4.7, tier:1, tags:['836m','국립공원'],
+    trails:[{ name:'백운대 코스', dist:'4.0km', time:'3시간', level:'중급', desc:'도선사 매표소에서 시작, 북한산 정상' }] },
+  { id:'dobongsan',  name:'도봉산', region:'서울특별시 도봉구',       lat:37.6889, lng:127.0169, alt:740,  type:'국립공원', rating:4.6, tier:1, tags:['740m','국립공원'],
+    trails:[{ name:'도봉산장-신선대 코스', dist:'3.8km', time:'3시간', level:'중급', desc:'암릉 구간 다수, 조망 뛰어남' }] },
+  { id:'gwanaksan',  name:'관악산', region:'서울특별시 관악구',       lat:37.4423, lng:126.9646, alt:632,  type:'도립공원', rating:4.5, tier:1, tags:['632m'],
+    trails:[{ name:'사당 코스', dist:'4.0km', time:'2시간30분', level:'초중급', desc:'접근성 좋은 대중적인 코스' }] },
+  { id:'gyeryongsan',name:'계룡산', region:'충청남도 공주시',         lat:36.3467, lng:127.2119, alt:845,  type:'국립공원', rating:4.6, tier:1, tags:['845m','국립공원'],
+    trails:[{ name:'동학사-갑사 코스', dist:'9.0km', time:'5시간', level:'중급', desc:'종주 코스, 두 사찰을 잇는다' }] },
+  { id:'sobaeksan',  name:'소백산', region:'충청북도 단양군',         lat:36.9575, lng:128.4586, alt:1439, type:'국립공원', rating:4.7, tier:1, tags:['1439m','국립공원'],
+    trails:[{ name:'희방사 코스', dist:'5.0km', time:'3시간30분', level:'중급', desc:'희방폭포 경유, 비로봉 정상' }] },
+  { id:'odaesan',    name:'오대산', region:'강원특별자치도 평창군',   lat:37.7986, lng:128.5453, alt:1563, type:'국립공원', rating:4.6, tier:1, tags:['1563m','국립공원'],
+    trails:[{ name:'상원사 코스', dist:'3.5km', time:'3시간', level:'중급', desc:'상원사에서 비로봉 정상까지' }] },
+  { id:'chiaksan',   name:'치악산', region:'강원특별자치도 원주시',   lat:37.3706, lng:128.0472, alt:1288, type:'국립공원', rating:4.5, tier:1, tags:['1288m','국립공원'],
+    trails:[{ name:'구룡사 코스', dist:'6.7km', time:'4시간30분', level:'고급', desc:'구룡사에서 비로봉까지 장거리' }] },
+  { id:'woraksan',   name:'월악산', region:'충청북도 제천시',         lat:36.8508, lng:128.0997, alt:1097, type:'국립공원', rating:4.5, tier:1, tags:['1097m','국립공원'],
+    trails:[{ name:'덕주사 코스', dist:'4.9km', time:'4시간', level:'고급', desc:'덕주사에서 영봉까지, 계단 구간 많음' }] },
+  { id:'songnisan',  name:'속리산', region:'충청북도 보은군',         lat:36.5411, lng:127.8719, alt:1058, type:'국립공원', rating:4.6, tier:1, tags:['1058m','국립공원'],
+    trails:[{ name:'법주사 코스', dist:'7.9km', time:'5시간', level:'고급', desc:'법주사에서 천왕봉까지 종주' }] },
+  { id:'deogyusan',  name:'덕유산', region:'전라북도 무주군',         lat:35.8617, lng:127.7508, alt:1614, type:'국립공원', rating:4.7, tier:1, tags:['1614m','국립공원'],
+    trails:[{ name:'무주리조트-향적봉 코스', dist:'1.8km', time:'1시간', level:'초급', desc:'곤돌라 이용 시 단축 가능' }] },
+  { id:'mudeungsan', name:'무등산', region:'광주광역시',             lat:35.1341, lng:126.9885, alt:1187, type:'국립공원', rating:4.6, tier:1, tags:['1187m','국립공원'],
+    trails:[{ name:'원효사 코스', dist:'5.5km', time:'4시간', level:'중급', desc:'입석대·서석대 주상절리 조망' }] },
+  { id:'naejangsan', name:'내장산', region:'전라북도 정읍시',         lat:35.4762, lng:126.8886, alt:763,  type:'국립공원', rating:4.6, tier:1, tags:['763m','국립공원'],
+    trails:[{ name:'내장사 코스', dist:'3.2km', time:'2시간30분', level:'중급', desc:'단풍 명소로 유명한 코스' }] },
+  { id:'wolchulsan', name:'월출산', region:'전라남도 영암군',         lat:34.7594, lng:126.6969, alt:809,  type:'국립공원', rating:4.5, tier:1, tags:['809m','국립공원'],
+    trails:[{ name:'천황사 코스', dist:'4.5km', time:'3시간30분', level:'고급', desc:'구름다리 경유, 암릉 급경사' }] },
+  { id:'juwangsan',  name:'주왕산', region:'경상북도 청송군',         lat:36.3986, lng:129.1836, alt:721,  type:'국립공원', rating:4.5, tier:1, tags:['721m','국립공원'],
+    trails:[{ name:'대전사 코스', dist:'4.0km', time:'3시간', level:'중급', desc:'기암절벽과 계곡이 어우러진 코스' }] },
+  { id:'palgongsan', name:'팔공산', region:'대구광역시',             lat:36.0006, lng:128.6906, alt:1193, type:'도립공원', rating:4.4, tier:1, tags:['1193m'],
+    trails:[{ name:'동화사 코스', dist:'5.0km', time:'3시간30분', level:'중급', desc:'동화사에서 비로봉까지' }] },
+  { id:'gayasan',    name:'가야산', region:'경상남도 합천군',         lat:35.7803, lng:128.1225, alt:1433, type:'국립공원', rating:4.6, tier:1, tags:['1433m','국립공원'],
+    trails:[{ name:'백운동 코스', dist:'5.4km', time:'4시간', level:'고급', desc:'백운동에서 상왕봉까지' }] },
+  { id:'taebaeksan', name:'태백산', region:'강원특별자치도 태백시',   lat:37.0956, lng:128.9158, alt:1567, type:'도립공원', rating:4.5, tier:1, tags:['1567m'],
+    trails:[{ name:'유일사 코스', dist:'4.4km', time:'2시간30분', level:'중급', desc:'유일사매표소에서 천제단까지, 완만한 편' }] },
+];
+
+// 지도 초기화
+var container = document.getElementById('map');
+var options = { center: new kakao.maps.LatLng(36.2, 127.8), level: 13 };
+var map = new kakao.maps.Map(container, options);
+
+// 마커 이미지 (골프노노 mkSvg 그대로)
+const mkSvg = (fill, size) =>
+  'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${size/2-2}" fill="${fill}" stroke="#fff" stroke-width="2"/></svg>`
+  );
+const normalImg = new kakao.maps.MarkerImage(mkSvg('#22c55e',16), new kakao.maps.Size(16,16), { offset: new kakao.maps.Point(8,8) });
+const activeImg  = new kakao.maps.MarkerImage(mkSvg('#16a34a',22), new kakao.maps.Size(22,22), { offset: new kakao.maps.Point(11,11) });
+
+let activeMarker = null;
+document.getElementById('cnt').textContent = MOUNTAINS.length + '개';
+
+// [신규] MarkerClusterer — 마커는 clusterer가 화면 표시를 관리하므로 map 옵션을 주지 않는다
+var clusterer = new kakao.maps.MarkerClusterer({
+  map, averageCenter: true, minLevel: 8,
+  styles: [{ width:'40px', height:'40px', background:'rgba(34,197,94,.85)',
+             borderRadius:'50%', color:'#fff', textAlign:'center',
+             lineHeight:'40px', fontWeight:'700', fontSize:'13px' }]
+});
+
+const markerMap = {};
+MOUNTAINS.forEach(m => {
+  const marker = new kakao.maps.Marker({
+    position: new kakao.maps.LatLng(m.lat, m.lng),
+    image: normalImg, title: m.name
+  });
+  m.marker = marker;
+  markerMap[m.id] = marker;
+  kakao.maps.event.addListener(marker, 'click', () => select(m, marker));
+});
+
+// [신규] 줌 레벨에 따른 tier 필터링
+// level >= 10 → tier 1만 / level 7~9 → tier 1,2 / level <= 6 → 전체
+function renderMarkersByZoom() {
+  const level = map.getLevel();
+  const visibleTiers = level >= 10 ? [1] : level >= 7 ? [1, 2] : [1, 2, 3];
+  clusterer.clear();
+  const visible = MOUNTAINS.filter(m => visibleTiers.includes(m.tier)).map(m => m.marker);
+  clusterer.addMarkers(visible);
+}
+kakao.maps.event.addListener(map, 'zoom_changed', renderMarkersByZoom);
+renderMarkersByZoom();
+
+// ── 검색 드롭다운 ──────────────────────────────────────────────────
+const searchInput = document.getElementById('search-input');
+const searchDropdown = document.getElementById('search-dropdown');
+
+function renderSearchDropdown(query) {
+  if (!query) { searchDropdown.classList.remove('open'); searchDropdown.innerHTML = ''; return; }
+  const matches = MOUNTAINS.filter(m => m.name.includes(query)).slice(0, 5);
+  searchDropdown.innerHTML = matches.length
+    ? matches.map(m => `
+        <div class="search-item" data-id="${m.id}">
+          <div class="search-item-name">${m.name}</div>
+          <div class="search-item-region">${m.region}</div>
+        </div>`).join('')
+    : '<div class="search-empty">검색 결과가 없습니다</div>';
+  searchDropdown.classList.add('open');
+}
+
+searchInput.addEventListener('input', (e) => renderSearchDropdown(e.target.value.trim()));
+searchInput.addEventListener('focus', (e) => { if (e.target.value.trim()) renderSearchDropdown(e.target.value.trim()); });
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    searchDropdown.classList.remove('open');
+    searchInput.blur();
+  }
+});
+// mousedown으로 선택해야 input의 blur 이벤트보다 먼저 처리되어 드롭다운이 닫히기 전에 선택이 확정된다
+searchDropdown.addEventListener('mousedown', (e) => {
+  const item = e.target.closest('.search-item');
+  if (!item) return;
+  e.preventDefault();
+  const m = MOUNTAINS.find(x => x.id === item.dataset.id);
+  if (!m) return;
+  searchInput.value = '';
+  searchInput.blur();
+  searchDropdown.classList.remove('open');
+  searchDropdown.innerHTML = '';
+  const marker = markerMap[m.id];
+  if (marker) select(m, marker);
+});
+document.addEventListener('click', (e) => {
+  if (!document.getElementById('search-wrap').contains(e.target)) {
+    searchDropdown.classList.remove('open');
+  }
+});
+
+// ── 날씨 (Open-Meteo) ──────────────────────────────────────────────
+const WMO_ICON = {
+  0:'☀️', 1:'🌤', 2:'⛅', 3:'☁️', 45:'🌫', 48:'🌫',
+  51:'🌦', 53:'🌦', 55:'🌦',
+  61:'🌧', 63:'🌧', 65:'🌧',
+  71:'🌨', 73:'🌨', 75:'🌨',
+  80:'🌦', 81:'🌦', 82:'🌦',
+  95:'⛈', 96:'⛈', 99:'⛈',
+};
+const WMO_DESC = {
+  0:'맑음', 1:'대체로 맑음', 2:'구름 조금', 3:'흐림', 45:'안개', 48:'짙은 안개',
+  51:'약한 이슬비', 53:'이슬비', 55:'강한 이슬비',
+  61:'약한 비', 63:'비', 65:'강한 비',
+  71:'약한 눈', 73:'눈', 75:'강한 눈',
+  80:'약한 소나기', 81:'소나기', 82:'강한 소나기',
+  95:'뇌우', 96:'뇌우(우박)', 99:'강한 뇌우(우박)',
+};
+const WIND_DIR = ['북','북북동','북동','동북동','동','동남동','남동','남남동','남','남남서','남서','서남서','서','서북서','북서','북북서'];
+function windDir(deg) { return WIND_DIR[Math.round(deg / 22.5) % 16]; }
+function formatHHMM(iso) { return iso ? (iso.split('T')[1] || '–') : '–'; }
+
+async function fetchWeather(m) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const url = 'https://api.open-meteo.com/v1/forecast' +
+      `?latitude=${m.lat}&longitude=${m.lng}` +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m' +
+      '&hourly=temperature_2m,precipitation_probability,weather_code,visibility' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset' +
+      '&timezone=Asia/Seoul&forecast_days=7&wind_speed_unit=ms';
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('weather fetch failed');
+    const data = await res.json();
+    const code = data.current.weather_code;
+    // current.time은 분 단위(HH:MM)까지 나오지만 hourly.time은 정시(HH:00) 단위라 그대로 비교하면 매칭 실패함
+    const currentHour = data.current.time.slice(0, 13) + ':00';
+    const hourIdx = (data.hourly?.time || []).indexOf(currentHour);
+    const visM = hourIdx >= 0 ? data.hourly.visibility[hourIdx] : null;
+    return {
+      icon: WMO_ICON[code] || '⛅',
+      desc: WMO_DESC[code] || '–',
+      code,
+      temp: Math.round(data.current.temperature_2m),
+      apparent: Math.round(data.current.apparent_temperature),
+      windSpeed: data.current.wind_speed_10m,
+      windDirTxt: windDir(data.current.wind_direction_10m),
+      hum: Math.round(data.current.relative_humidity_2m),
+      rainProb: data.daily?.precipitation_probability_max?.[0] ?? 0,
+      uv: data.daily?.uv_index_max?.[0] ?? 0,
+      visKm: visM != null ? Math.round(visM / 1000) : null,
+      sunrise: data.daily?.sunrise?.[0],
+      sunset: data.daily?.sunset?.[0],
+    };
+  } catch (e) {
+    // 실패 시 폴백 (실제 수치가 없으므로 임의로 지어내지 않고 '–' 표시)
+    return {
+      icon:'⛅', desc:'–', code:null, temp:null, apparent:null,
+      windSpeed:0, windDirTxt:'–', hum:null, rainProb:null, uv:null, visKm:null,
+      sunrise:null, sunset:null, fallback:true,
+    };
+  }
+}
+
+// ── 등산 날씨 지수 (PROMPT.txt 6-3 계산식) ────────────────────────
+function calcHikeIndex(weather, mountain) {
+  const badges = [];
+  const highAlt = (mountain.alt || 0) >= 1000;
+  const rawWind = weather.windSpeed ?? 0;
+  const rawApparent = weather.apparent ?? weather.temp ?? 15;
+  // 고도 1000m 이상은 체감 -5°C, 풍속 +30% 가중
+  const wind = highAlt ? rawWind * 1.3 : rawWind;
+  const at = highAlt ? rawApparent - 5 : rawApparent;
+
+  // 바람 30점
+  let windScore;
+  if (wind <= 3) windScore = 30;
+  else if (wind <= 6) windScore = 24;
+  else if (wind <= 9) windScore = 14;
+  else if (wind <= 13) windScore = 5;
+  else windScore = 0;
+  badges.push(
+    wind <= 6 ? { text:`바람 양호 ${wind.toFixed(1)}m/s`, cls:'git-good' } :
+    wind <= 9 ? { text:`바람 보통 ${wind.toFixed(1)}m/s`, cls:'git-warn' } :
+                { text:`강풍 ${wind.toFixed(1)}m/s`, cls:'git-bad' }
+  );
+
+  // 강수 30점 (WMO 코드 기준)
+  const code = weather.code;
+  let precipScore, precipLabel, precipCls;
+  if (code === 0 || code === 1 || code === 2) { precipScore = 30; precipLabel = '맑음'; precipCls = 'git-good'; }
+  else if (code === 3 || code === 45 || code === 48) { precipScore = 20; precipLabel = '흐림'; precipCls = 'git-warn'; }
+  else if ([51,53,55,80,81,82].includes(code)) { precipScore = 8; precipLabel = '이슬비/소나기'; precipCls = 'git-warn'; }
+  else if ([61,63,65,71,73,75,95,96,99].includes(code)) { precipScore = 0; precipLabel = '우천 위험'; precipCls = 'git-bad'; }
+  else { precipScore = 20; precipLabel = '정보 없음'; precipCls = 'git-warn'; }
+  badges.push({ text: precipLabel, cls: precipCls });
+
+  // 기온 20점 (체감온도 기준)
+  let tempScore;
+  if (at >= 8 && at <= 24) tempScore = 20;
+  else if (at >= 3 && at <= 28) tempScore = 13;
+  else if (at >= -3 && at <= 32) tempScore = 6;
+  else tempScore = 0;
+  badges.push(
+    tempScore >= 20 ? { text:`${Math.round(at)}°C 최적`, cls:'git-good' } :
+    tempScore === 0 ? { text:`${Math.round(at)}°C 저체온 주의`, cls:'git-bad' } :
+                       { text:`${Math.round(at)}°C`, cls:'git-warn' }
+  );
+
+  // 가시거리 10점
+  const vis = weather.visKm;
+  let visScore;
+  if (vis == null) visScore = 7;
+  else if (vis >= 15) visScore = 10;
+  else if (vis >= 8) visScore = 7;
+  else if (vis >= 3) visScore = 3;
+  else visScore = 0;
+
+  // 고도 보정 10점
+  const alt = mountain.alt || 0;
+  let altScore;
+  if (alt < 800) altScore = 10;
+  else if (alt < 1400) { altScore = 7; badges.push({ text:'고도 경고', cls:'git-warn' }); }
+  else { altScore = 4; badges.push({ text:'강한 고도 경고', cls:'git-bad' }); }
+  badges.push({ text:`고도 ${alt}m · 체감 ${Math.round(at)}°C`, cls:'git-warn' });
+
+  // 일몰 경고 (6-6)
+  if (weather.sunset) {
+    const diffMs = new Date(weather.sunset) - new Date();
+    if (diffMs < 0) badges.push({ text:'야간 입산 통제 시간', cls:'git-bad' });
+    else if (diffMs <= 2 * 3600000) badges.push({ text:'일몰 2시간 전 · 하산 서두르세요', cls:'git-warn' });
+  }
+
+  let score = Math.max(0, Math.min(100, Math.round(windScore + precipScore + tempScore + visScore + altScore)));
+
+  // [가시거리 상한 규칙] 가시거리는 안전 직결 항목이라 다른 항목 점수와 무관하게 총점 상한을 건다
+  if (vis != null && vis < 1) {
+    score = Math.min(score, 30);
+    badges.push({ text:'시야 불량 · 길 잃음 주의', cls:'git-bad' });
+  } else if (vis != null && vis < 3) {
+    score = Math.min(score, 55);
+  }
+
+  let grade, gradeColor;
+  if (score >= 80) { grade = '등산 최적'; gradeColor = '#15803d'; }
+  else if (score >= 55) { grade = '등산 가능'; gradeColor = '#ca8a04'; }
+  else if (score >= 30) { grade = '주의 필요'; gradeColor = '#ea580c'; }
+  else { grade = '입산 비권장'; gradeColor = '#dc2626'; }
+
+  return { score, grade, gradeColor, badges };
+}
+
+function renderHikeIndex(containerId, weather, mountain) {
+  const el = document.getElementById(containerId);
+  if (weather.fallback) {
+    el.innerHTML = '<div class="hike-index" style="padding:14px;color:#6b7280;font-size:13px;">⏳ 날씨 정보를 가져오지 못했습니다.</div>';
+    return;
+  }
+  const idx = calcHikeIndex(weather, mountain);
+  const badgesHtml = idx.badges.map(b => `<span class="hike-index-tag ${b.cls}">${b.text}</span>`).join('');
+  el.innerHTML = `
+    <div class="hike-index">
+      <div class="hike-index-head">
+        <span class="hike-index-title">🥾 등산 날씨 지수</span>
+        <span class="hike-index-score" style="color:${idx.gradeColor}">${idx.score} · ${idx.grade}</span>
+      </div>
+      <div class="hike-index-bar"><div class="hike-index-fill" style="width:${idx.score}%;background:linear-gradient(90deg,#22c55e,${idx.gradeColor})"></div></div>
+      <div class="hike-index-tags">${badgesHtml}</div>
+    </div>`;
+}
+
+function fillWeather(prefix, weather) {
+  document.getElementById(`${prefix}-icon`).textContent = weather.icon;
+  document.getElementById(`${prefix}-temp`).textContent = weather.temp != null ? weather.temp + '°C' : '–°C';
+  document.getElementById(`${prefix}-desc`).textContent = weather.desc;
+  document.getElementById(`${prefix}-wind`).textContent = weather.windSpeed != null ? `${weather.windDirTxt} ${weather.windSpeed.toFixed(1)}m/s` : '–';
+  document.getElementById(`${prefix}-hum`).textContent = weather.hum != null ? weather.hum + '%' : '–';
+  document.getElementById(`${prefix}-rain`).textContent = weather.rainProb != null ? `강수확률 ${weather.rainProb}%` : '–';
+  document.getElementById(`${prefix}-uv`).textContent = weather.uv != null ? `UV ${Math.round(weather.uv)}` : '–';
+  document.getElementById(`${prefix}-vis`).textContent = weather.visKm != null ? weather.visKm + 'km' : '–';
+}
+
+// ── Windy 레이더 (골프노노 windyUrl 그대로) ──────────────────────
+let activeMountain = null;
+
+function windyUrl(lat, lng, overlay) {
+  return `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lng}&detailLat=${lat}&detailLon=${lng}&zoom=11&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=true&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+}
+function fillRadar(iframeId, m) {
+  const iframe = document.getElementById(iframeId);
+  if (!iframe) return;
+  iframe.src = '';
+  setTimeout(() => { iframe.src = windyUrl(m.lat, m.lng, 'rain'); }, 300);
+  const btnSelector = iframeId.startsWith('s-') ? '#sp-weather .r-btn' : '#p-weather .r-btn';
+  document.querySelectorAll(btnSelector).forEach(b => b.classList.remove('on'));
+  const rainBtn = document.querySelector(btnSelector + ':nth-child(2)');
+  if (rainBtn) rainBtn.classList.add('on');
+}
+function setRadarOverlay(overlay, iframeId, btn) {
+  const iframe = document.getElementById(iframeId);
+  if (!iframe || !activeMountain) return;
+  iframe.src = '';
+  setTimeout(() => { iframe.src = windyUrl(activeMountain.lat, activeMountain.lng, overlay); }, 100);
+  btn.closest('.radar-toggle').querySelectorAll('.r-btn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+// ── CCTV (골프노노 playCctv/loadCctv 그대로, ITS API 프록시 경유) ──
+function getDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)*Math.sin(dLat/2) +
+    Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+const hlsInstances = {};
+function destroyHls(videoId) {
+  if (hlsInstances[videoId]) { hlsInstances[videoId].destroy(); delete hlsInstances[videoId]; }
+}
+
+function playCctv(url, name, distKm, videoId, overlayId, msgId, metaId) {
+  const video = document.getElementById(videoId);
+  const overlay = document.getElementById(overlayId);
+  const msg = document.getElementById(msgId);
+  const meta = document.getElementById(metaId);
+  const prefix = videoId.startsWith('s-') ? 's-cctv' : 'cctv';
+  const retryBtn = document.getElementById(`${prefix}-retry-btn`);
+  const spinner = document.getElementById(`${prefix}-spinner`);
+
+  if (!video || !url) {
+    if (overlay) overlay.classList.remove('hidden');
+    if (msg) msg.textContent = '스트림 주소 없음';
+    if (spinner) spinner.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'inline-block';
+    return;
+  }
+  destroyHls(videoId);
+  if (overlay) overlay.classList.remove('hidden');
+  if (msg) msg.textContent = 'CCTV 연결 중...';
+  if (meta) meta.textContent = `📍 ${name} · ${distKm.toFixed(1)}km`;
+  if (retryBtn) retryBtn.style.display = 'none';
+  if (spinner) spinner.style.display = 'block';
+
+  const onReady = () => { if (overlay) overlay.classList.add('hidden'); video.play().catch(() => {}); };
+  const onErr = () => {
+    if (msg) msg.textContent = '스트림 연결 실패';
+    if (spinner) spinner.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'inline-block';
+  };
+
+  if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+    const hls = new Hls({ enableWorker: false, lowLatencyMode: true });
+    hlsInstances[videoId] = hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, onReady);
+    hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) onErr(); });
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = url;
+    video.addEventListener('loadedmetadata', onReady, { once: true });
+    video.addEventListener('error', onErr, { once: true });
+  } else {
+    if (msg) msg.textContent = 'HLS 미지원 브라우저';
+    if (spinner) spinner.style.display = 'none';
+  }
+}
+
+async function fetchCctvList(m) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    const res = await fetch(`/api/cctv?lat=${m.lat}&lng=${m.lng}&radius=5000`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('cctv fetch failed');
+    const data = await res.json();
+    return Array.isArray(data.list) ? data.list : [];
+  } catch {
+    return null; // null = 서버/키 오류(재시도 가능), [] = 정상 응답이나 인근 데이터 없음
+  }
+}
+
+async function loadCctv(m, videoId, selectId, overlayId, msgId, metaId) {
+  const prefix = videoId.startsWith('s-') ? 's-cctv' : 'cctv';
+  const sel = document.getElementById(selectId);
+  const overlay = document.getElementById(overlayId);
+  const msg = document.getElementById(msgId);
+  const meta = document.getElementById(metaId);
+  const retryBtn = document.getElementById(`${prefix}-retry-btn`);
+  const spinner = document.getElementById(`${prefix}-spinner`);
+
+  // 국립공원은 공개 CCTV API가 없어 영상을 못 가져오므로, 대신 국립공원공단 실시간영상 페이지로 안내
+  const knpsLink = document.getElementById(`${prefix}-knps-link`);
+  if (knpsLink) knpsLink.style.display = (m.type === '국립공원') ? 'flex' : 'none';
+
+  if (sel) sel.innerHTML = '<option>CCTV 목록 불러오는 중...</option>';
+  if (overlay) overlay.classList.remove('hidden');
+  if (spinner) spinner.style.display = 'block';
+  if (retryBtn) retryBtn.style.display = 'none';
+  if (msg) msg.textContent = 'CCTV 불러오는 중...';
+  if (meta) meta.textContent = '';
+
+  const list = await fetchCctvList(m);
+
+  if (list === null) {
+    if (sel) sel.innerHTML = '<option>CCTV 정보를 가져올 수 없습니다</option>';
+    if (msg) msg.textContent = 'CCTV 서버 연결 실패 (ITS API 키 확인 필요)';
+    if (spinner) spinner.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'inline-block';
+    return;
+  }
+  if (!list.length) {
+    if (sel) sel.innerHTML = '<option>인근 CCTV 없음</option>';
+    if (msg) msg.textContent = '인근 5km 내 CCTV가 없습니다';
+    if (spinner) spinner.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'inline-block';
+    return;
+  }
+
+  const nearby = list.map(c => {
+    const lat = parseFloat(c.lat || c.latitude || c.mapy || c.y || 0);
+    const lng = parseFloat(c.lng || c.longitude || c.mapx || c.x || 0);
+    if (!lat || !lng) return null;
+    const url = c.filepath || c.streamurl || c.hls_url || c.url || '';
+    if (!url) return null;
+    return { name: c.cctvname || c.cctv_nm || c.name || 'CCTV', url, lat, lng,
+      dist: getDistance(m.lat, m.lng, lat, lng) };
+  }).filter(Boolean).sort((a, b) => a.dist - b.dist).slice(0, 3);
+
+  if (!nearby.length) {
+    if (sel) sel.innerHTML = '<option>인근 CCTV 없음</option>';
+    if (msg) msg.textContent = '인근 CCTV 스트림 정보가 없습니다';
+    if (spinner) spinner.style.display = 'none';
+    if (retryBtn) retryBtn.style.display = 'inline-block';
+    return;
+  }
+
+  if (sel) {
+    sel.innerHTML = nearby.map((c, i) => `<option value="${i}">${c.name} (${c.dist.toFixed(1)}km)</option>`).join('');
+    sel.onchange = () => {
+      const c = nearby[parseInt(sel.value)];
+      if (c) playCctv(c.url, c.name, c.dist, videoId, overlayId, msgId, metaId);
+    };
+  }
+  playCctv(nearby[0].url, nearby[0].name, nearby[0].dist, videoId, overlayId, msgId, metaId);
+}
+
+function retryCctv(isMobile) {
+  if (!activeMountain) return;
+  if (isMobile) loadCctv(activeMountain, 's-cctv-video', 's-cctv-select', 's-cctv-overlay', 's-cctv-overlay-msg', 's-cctv-meta');
+  else loadCctv(activeMountain, 'cctv-video', 'cctv-select', 'cctv-overlay', 'cctv-overlay-msg', 'cctv-meta');
+}
+
+// ── 등산로 탭 (food-card CSS 재사용, 클래스명만 trail-card) ────────
+const LEVEL_COLOR = { '초급':'#22c55e', '초중급':'#22c55e', '중급':'#ca8a04', '고급':'#dc2626' };
+
+function renderTrails(containerId, m) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const trails = m.trails || [];
+  if (!trails.length) {
+    el.innerHTML = '<p class="food-loading">등산로 정보가 없습니다</p>';
+    return;
+  }
+  el.innerHTML = trails.map((t, i) => {
+    const color = LEVEL_COLOR[t.level] || '#6b7280';
+    const dirUrl = `https://map.kakao.com/link/to/${encodeURIComponent(m.name + ' ' + t.name)},${m.lat},${m.lng}`;
+    const infoUrl = `https://search.naver.com/search.naver?query=${encodeURIComponent(m.name + ' ' + t.name + ' 등산로')}`;
+    return `
+    <div class="trail-card">
+      <div class="food-top">
+        <div class="rank">${i + 1}</div>
+        <div class="food-info">
+          <div class="trail-name">${t.name}</div>
+          <div class="trail-meta">거리 ${t.dist} · 소요 ${t.time}</div>
+        </div>
+        <div class="trail-level" style="color:${color}">${t.level}</div>
+      </div>
+      <div class="badges"><span class="badge" style="background:#f9fafb;color:${color};border-color:${color}55;">${t.level}</span>${t.desc ? `<span class="badge">${t.desc}</span>` : ''}</div>
+      <div class="food-btns">
+        <button class="kakao-dir-btn" onclick="window.open('${dirUrl}','_blank')">🗺️ 카카오맵 길찾기</button>
+        <button class="naver-info-btn" onclick="window.open('${infoUrl}','_blank')">ℹ️ 상세 정보</button>
+      </div>
+    </div>`;
+  }).join('') +
+    '<div class="food-note">산림청 등산로 데이터 기반 (임시값, 검증 전)</div>' +
+    '<div class="food-note">※ 소요시간은 참고용 · 실제 산행 시 여유 있게 계획하세요</div>';
+}
+
+// ── 맛집 탭 (/api/restaurants 프록시, 카카오 로컬 category_group_code=FD6) ──
+let foodOverlays = [];
+let foodPositions = {};
+let foodRadiusCircle = null;
+
+function clearFoodOverlays() {
+  foodOverlays.forEach(o => o.setMap(null));
+  foodOverlays = [];
+  foodPositions = {};
+  if (foodRadiusCircle) { foodRadiusCircle.setMap(null); foodRadiusCircle = null; }
+}
+
+function showRadiusCircle(m) {
+  if (foodRadiusCircle) { foodRadiusCircle.setMap(null); foodRadiusCircle = null; }
+  foodRadiusCircle = new kakao.maps.Circle({
+    center: new kakao.maps.LatLng(m.lat, m.lng),
+    radius: 5000,
+    strokeWeight: 1.5, strokeColor: '#22c55e', strokeOpacity: 0.5, strokeStyle: 'dashed',
+    fillColor: '#22c55e', fillOpacity: 0.04,
+  });
+  foodRadiusCircle.setMap(map);
+}
+
+function addFoodMarkers(restaurants) {
+  restaurants.forEach((r, i) => {
+    if (!r.lat || !r.lng) return;
+    const rank = i + 1;
+    foodPositions[rank] = { lat: r.lat, lng: r.lng };
+    const el = document.createElement('div');
+    el.textContent = rank;
+    el.style.cssText = 'width:28px;height:28px;border-radius:50%;background:#fff;border:2.5px solid #22c55e;color:#22c55e;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer;';
+    el.onclick = () => { highlightFoodCard(rank); tab('food'); stab && stab('food'); };
+    const overlay = new kakao.maps.CustomOverlay({
+      position: new kakao.maps.LatLng(r.lat, r.lng), content: el, yAnchor: 0.5, xAnchor: 0.5, zIndex: 10,
+    });
+    overlay.setMap(map);
+    foodOverlays.push(overlay);
+  });
+}
+
+function highlightFoodCard(rank) {
+  ['food-list', 's-food-list'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.querySelectorAll('.food-card').forEach(c => c.classList.remove('hl'));
+    const target = el.querySelector(`[data-rank="${rank}"]`);
+    if (target) target.classList.add('hl');
+  });
+}
+
+function cardClick(rank) {
+  highlightFoodCard(rank);
+  const pos = foodPositions[rank];
+  if (pos) map.setCenter(new kakao.maps.LatLng(pos.lat, pos.lng));
+}
+
+async function fetchRestaurants(m) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7000);
+    const res = await fetch(`/api/restaurants?lat=${m.lat}&lng=${m.lng}&radius=5000`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('restaurants fetch failed');
+    const data = await res.json();
+    return Array.isArray(data.documents) ? data.documents : [];
+  } catch {
+    return null; // null = 서버/키 오류(재시도 가능), [] = 정상 응답이나 인근 데이터 없음
+  }
+}
+
+function retryFood(isMobile) {
+  if (!activeMountain) return;
+  loadFood(isMobile ? 's-food-list' : 'food-list', activeMountain);
+}
+
+async function loadFood(containerId, m) {
+  const el = document.getElementById(containerId);
+  if (el) el.innerHTML = '<p class="food-loading">🔍 맛집 정보를 불러오는 중...</p>';
+  clearFoodOverlays();
+
+  const places = await fetchRestaurants(m);
+  const isMobile = containerId.startsWith('s-');
+
+  if (places === null) {
+    if (el) el.innerHTML =
+      '<p class="food-loading">맛집 정보를 가져올 수 없습니다<br>(카카오 REST API 키 확인 필요)</p>' +
+      `<div style="text-align:center;margin-top:8px;"><button onclick="retryFood(${isMobile})" style="background:#22c55e;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">🔄 다시 시도</button></div>`;
+    return;
+  }
+  if (!places.length) {
+    if (el) el.innerHTML = '<p class="food-loading">인근 5km 내 맛집 정보가 없습니다</p><div class="food-note">카카오 로컬 · 실시간</div>';
+    return;
+  }
+
+  const top3 = places.slice(0, 3).map(p => {
+    const distNum = parseInt(p.distance, 10) || 0;
+    return {
+      name: p.place_name,
+      lat: parseFloat(p.y), lng: parseFloat(p.x),
+      dist: distNum ? (distNum >= 1000 ? (distNum / 1000).toFixed(1) + 'km' : distNum + 'm') : '–',
+      category: (p.category_name || '').split(' > ').pop() || '',
+      placeUrl: p.place_url,
+    };
+  });
+
+  addFoodMarkers(top3);
+  showRadiusCircle(m);
+
+  if (el) {
+    el.innerHTML = top3.map((r, i) => `
+      <div class="food-card" data-rank="${i + 1}" onclick="cardClick(${i + 1})">
+        <div class="food-top">
+          <div class="rank">${i + 1}</div>
+          <div class="food-info">
+            <div class="food-name">${r.name}</div>
+            <div class="food-meta">${r.category}${r.dist ? ' · ' + r.dist : ''}</div>
+          </div>
+        </div>
+        <div class="badges">${r.category ? `<span class="badge">${r.category}</span>` : ''}</div>
+        <div class="food-btns">
+          <button class="kakao-dir-btn" onclick="event.stopPropagation();window.open('https://map.kakao.com/link/to/${encodeURIComponent(r.name)},${r.lat},${r.lng}','_blank')">🗺️ 길찾기</button>
+          <button class="naver-info-btn" onclick="event.stopPropagation();window.open('${r.placeUrl || ('https://search.naver.com/search.naver?query=' + encodeURIComponent(r.name))}','_blank')">🔍 정보</button>
+        </div>
+      </div>`).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
+  }
+}
+
+async function select(m, marker) {
+  if (activeMarker) activeMarker.setImage(normalImg);
+  activeMarker = marker;
+  marker.setImage(activeImg);
+  activeMountain = m;
+  map.setCenter(new kakao.maps.LatLng(m.lat, m.lng));
+  map.setLevel(7);
+  const isMobile = window.innerWidth < 768;
+  if (isMobile) {
+    fillSheetBasic(m);
+    const sh = document.getElementById('sheet');
+    sh.scrollTop = 0;
+    sh.classList.add('open');
+    fillRadar('s-windy-iframe', m);
+    loadCctv(m, 's-cctv-video', 's-cctv-select', 's-cctv-overlay', 's-cctv-overlay-msg', 's-cctv-meta');
+    renderTrails('s-trail-list', m);
+    loadFood('s-food-list', m);
+  } else {
+    fillDetailBasic(m);
+    fillRadar('windy-iframe', m);
+    loadCctv(m, 'cctv-video', 'cctv-select', 'cctv-overlay', 'cctv-overlay-msg', 'cctv-meta');
+    renderTrails('trail-list', m);
+    loadFood('food-list', m);
+  }
+  const weather = await fetchWeather(m);
+  if (isMobile) {
+    fillWeather('sw', weather);
+    document.getElementById('s-icon').textContent = weather.icon;
+    document.getElementById('s-temp').textContent = weather.temp != null ? weather.temp + '°C' : '–°C';
+    renderHikeIndex('s-hike-index-card', weather, m);
+    document.getElementById('s-sunrise-val').textContent = formatHHMM(weather.sunrise);
+    document.getElementById('s-sunset-val').textContent = formatHHMM(weather.sunset);
+  } else {
+    fillWeather('w', weather);
+    document.getElementById('d-icon').textContent = weather.icon;
+    document.getElementById('d-temp').textContent = weather.temp != null ? weather.temp + '°C' : '–°C';
+    renderHikeIndex('hike-index-card', weather, m);
+    document.getElementById('sunrise-val').textContent = formatHHMM(weather.sunrise);
+    document.getElementById('sunset-val').textContent = formatHHMM(weather.sunset);
+  }
+}
+
+function fillDetailBasic(m) {
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('detail').style.display = 'flex';
+  document.getElementById('d-name').textContent = m.name;
+  document.getElementById('d-region').textContent = m.region;
+  document.getElementById('d-rating').textContent = m.rating ? '★'.repeat(Math.round(m.rating)) + '  ' + m.rating.toFixed(1) : '';
+  document.getElementById('d-tags').innerHTML = (m.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+  document.getElementById('hike-index-card').innerHTML = '<div class="hike-index" style="padding:14px;color:#6b7280;font-size:13px;">⏳ 날씨 불러오는 중...</div>';
+  tab('weather');
+}
+
+function fillSheetBasic(m) {
+  document.getElementById('s-name').textContent = m.name;
+  document.getElementById('s-region').textContent = m.region;
+  document.getElementById('s-tags').innerHTML = (m.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
+  document.getElementById('s-hike-index-card').innerHTML = '<div class="hike-index" style="padding:14px;color:#6b7280;font-size:13px;">⏳ 날씨 불러오는 중...</div>';
+  stab('weather');
+}
+
+function tab(name) {
+  ['weather','trail','food'].forEach(k => {
+    document.getElementById('t-' + k).classList.toggle('on', k === name);
+    document.getElementById('p-' + k).classList.toggle('on', k === name);
+  });
+}
+function stab(name) {
+  ['weather','trail','food'].forEach(k => {
+    document.getElementById('st-' + k).classList.toggle('on', k === name);
+    document.getElementById('sp-' + k).classList.toggle('on', k === name);
+  });
+}
+
+function closeSheet() {
+  document.getElementById('sheet').classList.remove('open');
+}
+
+function goHome() {
+  if (activeMarker) { activeMarker.setImage(normalImg); activeMarker = null; }
+  map.setCenter(new kakao.maps.LatLng(36.2, 127.8));
+  map.setLevel(13);
+  document.getElementById('welcome').style.display = 'flex';
+  document.getElementById('detail').style.display = 'none';
+  document.getElementById('sheet').classList.remove('open');
+}
+
+function locateMe() {
+  if (!navigator.geolocation) { alert('이 브라우저는 위치 정보를 지원하지 않습니다.'); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const loc = new kakao.maps.LatLng(pos.coords.latitude, pos.coords.longitude);
+      map.setCenter(loc);
+      map.setLevel(10);
+    },
+    () => alert('위치 정보를 가져올 수 없습니다.')
+  );
+}
+</script>
+</body>
+</html>

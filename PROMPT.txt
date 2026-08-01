@@ -1,0 +1,534 @@
+================================================================================
+                  WildPeaks - 대한민국 명산 정보 웹앱
+                        작업 지시 프롬프트 v2.0
+                  (아래 전체를 그대로 복사해서 붙여넣으세요)
+================================================================================
+
+
+# 프로젝트: WildPeaks - 대한민국 명산 실시간 날씨 + 맛집 + CCTV 웹앱
+
+## 0. 절대 원칙 (반드시 지킬 것)
+
+이 프로젝트는 기존에 만든 "골프노노(Golfnono)" 웹앱의 **완전한 스타일 복제본**입니다.
+아래 규칙을 하나도 어기지 마세요.
+
+- [R1] 골프노노의 CSS 색상값, 클래스명, 여백, 폰트 크기, border-radius, box-shadow를
+       **한 픽셀도 바꾸지 말고 그대로** 사용할 것. 아래 "3. 디자인 토큰"에 전부 명시함.
+- [R2] 골프노노의 HTML 구조(header → .main → #sidebar + .map-wrap → #sheet)를
+       **동일한 순서, 동일한 id/class 이름으로** 유지할 것.
+- [R3] 순수 HTML + Vanilla JavaScript로만 작성. React, Vue, Next.js, 빌드도구 일절 금지.
+- [R4] 골프 → 등산으로 바뀌는 부분만 교체. 나머지는 건드리지 말 것.
+- [R5] API 키를 절대 HTML/JS에 직접 쓰지 말 것. 반드시 /api/ 서버리스 함수로 감쌀 것.
+- [R6] 대한민국의 산을 **최대한 많이** 수록할 것. (아래 "5. 데이터" 참조)
+
+
+## 1. 기술 스택 (골프노노와 동일하게 고정)
+
+  프레임워크    : 없음 (순수 HTML + Vanilla JS, 단일 index.html)
+  지도          : 카카오맵 JavaScript SDK
+                  <script src="//dapi.kakao.com/v2/maps/sdk.js?appkey=발급키"></script>
+  날씨          : Open-Meteo API (무료, 키 불필요)
+                  https://api.open-meteo.com/v1/forecast
+  레이더        : Windy iframe 임베드 (embed.windy.com/embed2.html)
+  맛집          : 카카오 로컬 API (category_group_code=FD6) — 서버리스 프록시 경유
+  CCTV          : ITS 국가교통정보센터 API — 서버리스 프록시 경유
+  CCTV 재생     : hls.js (https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js)
+  폰트          : Noto Sans KR (400, 500, 600, 700)
+  데이터 저장   : 정적 JS 배열 (mountains.js, restaurants-data.js)
+  배포          : Vercel (GitHub main 브랜치 자동 배포)
+
+
+## 2. 파일 구조
+
+  WildPeaks/
+  ├── index.html              ← 앱 전체 (HTML + CSS + JS 인라인, 골프노노와 동일 방식)
+  ├── data/
+  │   ├── mountains.js        ← 산 데이터 배열 (const MOUNTAINS = [...])
+  │   └── restaurants-data.js ← 산별 맛집 정적 데이터 (선택)
+  ├── api/
+  │   ├── cctv.js             ← ITS CCTV 프록시 (환경변수로 키 관리)
+  │   ├── restaurants.js      ← 카카오 로컬 API 프록시 (REST 키 숨김)
+  │   └── mountains.js        ← 산 목록 반환 (선택)
+  ├── scripts/
+  │   └── build-mountains.js  ← 공공데이터 CSV → mountains.js 변환 스크립트
+  ├── vercel.json
+  └── README.md
+
+
+## 3. 디자인 토큰 (골프노노 실제 값 — 절대 변경 금지)
+
+### 3-1. 색상
+  배경(body)        #f4f6f8
+  카드/헤더 배경    #ffffff
+  본문 텍스트       #1a1a1a
+  보조 텍스트       #6b7280
+  흐린 텍스트       #9ca3af
+  중간 텍스트       #4b5563 / #374151
+  테두리            #e5e7eb
+  연한 구분선       #f3f4f6
+  연회색 배경       #f9fafb
+  스크롤바          #d1d5db
+
+  메인 그린         #22c55e   ← 액티브, 포인트, 버튼
+  진한 그린         #16a34a   ← 활성 마커, 뱃지 텍스트
+  더 진한 그린      #15803d   ← 지수 타이틀
+  연그린 배경       #f0fdf4
+  연그린 테두리     #bbf7d0
+  그린 그라데이션   linear-gradient(135deg, #f0fdf4, #dcfce7)
+
+  경고 노랑 배경    #fef9c3 / 텍스트 #854d0e
+  위험 빨강 배경    #fee2e2 / 텍스트 #991b1b
+  좋음 초록 배경    #dcfce7 / 텍스트 #15803d
+  별점 노랑         #f59e0b
+
+  카카오 버튼       배경 #fee500 / 텍스트 #391b1b
+  네이버 버튼       배경 #03c75a / 텍스트 #ffffff
+  내 위치 마커      #3b82f6
+
+  점수 색상 단계    80이상 #15803d / 55이상 #ca8a04 / 30이상 #ea580c / 그외 #dc2626
+
+### 3-2. 레이아웃 수치
+  header 높이               56px
+  header padding            0 20px, gap 10px
+  header box-shadow         0 1px 3px rgba(0,0,0,.06)
+  #sidebar 너비             340px (min-width도 340px)
+  #sidebar box-shadow       2px 0 8px rgba(0,0,0,.04)
+  스크롤바 두께             4px
+  body                      height:100vh; display:flex; flex-direction:column; overflow:hidden
+  .main                     display:flex; flex:1; overflow:hidden
+  모바일 분기점             max-width: 767px / min-width: 768px
+
+### 3-3. 폰트 크기
+  .logo-icon        24px
+  .logo-text        18px / 700
+  .logo-sub         11px / #9ca3af
+  .count-badge      12px / 600
+  .search-input     13px, width 200px (모바일 130px), height 34px
+  .d-name           16px / 700
+  .d-region         12px / #9ca3af
+  .d-rating         12px / 600 / #f59e0b
+  .d-temp           26px / 700
+  .d-icon           34px
+  .tab              13px / 600
+  .w-big-icon       46px
+  .w-temp-big       32px / 700
+  .w-desc           13px / #6b7280
+  .w-row            13px / #4b5563
+  .section-label    13px / 600 / #374151
+  .food-name        14px / 700
+  .food-meta        11px / #9ca3af
+  .food-price       13px / 700 / #22c55e
+  .badge            10px / 600
+  .tag              11px / 500
+  지수 점수         20px / 800
+
+### 3-4. 모양
+  border-radius     헤더검색 10px / 카드 12px / 맛집카드 14px / 뱃지·칩 99px
+                    태그 6px / 버튼 8px / 바텀시트 20px 20px 0 0
+  .food-card        border 1.5px solid #e5e7eb, box-shadow 0 1px 4px rgba(0,0,0,.05)
+  .food-card:hover  border #22c55e, box-shadow 0 2px 10px rgba(34,197,94,.12)
+  .food-card.hl     border #22c55e, box-shadow 0 0 0 3px rgba(34,197,94,.18)
+  .locate-btn       44x44 원형, bottom 24px right 16px,
+                    box-shadow 0 2px 10px rgba(0,0,0,.18)
+                    hover: scale(1.07) + 0 4px 16px rgba(34,197,94,.28)
+                    active: scale(.95)
+  transition        기본 .2s, 빠른 것 .15s~.18s, 게이지바 .6s
+  바텀시트 애니메이션  transform .3s cubic-bezier(.32,.72,0,1)
+
+
+## 4. 화면 구조 (골프노노와 동일한 id/class를 그대로 사용)
+
+### 4-1. header
+  <header>
+    <div class="logo-wrap" onclick="goHome()">
+      <span class="logo-icon">🏔️</span>          ← ⛳ 에서 🏔️ 로만 교체
+      <div>
+        <div class="logo-text">WildPeaks</div>       ← "Golfnono" → "WildPeaks"
+        <div class="logo-sub">대한민국 명산 · 실시간 날씨</div>
+      </div>
+    </div>
+    <div class="search-wrap" id="search-wrap">
+      <div class="search-input-row">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" id="search-input" placeholder="산 이름 검색...">
+      </div>
+      <div class="search-dropdown" id="search-dropdown"></div>
+    </div>
+    <span class="count-badge" id="cnt">0개</span>
+  </header>
+
+  ※ 검색 동작도 골프노노와 완전 동일:
+     - input 입력 시 이름 포함 검색, 최대 5개 드롭다운
+     - .search-item 안에 .search-item-name(산 이름) + .search-item-region(지역)
+     - mousedown으로 선택 (blur보다 먼저 실행되도록)
+     - 결과 없으면 .search-empty "검색 결과가 없습니다"
+     - Escape 키로 닫기, 바깥 클릭으로 닫기
+
+### 4-2. .main > #sidebar
+  #welcome (초기 화면)
+    .ico     🗺️ (52px)
+    h2       "산을 선택하세요"
+    p        "지도의 녹색 마커를 클릭하면<br>날씨와 맛집 정보를 확인할 수 있어요."
+    .chips   <span class="chip">⛅ 날씨</span>
+             <span class="chip">🍽️ 맛집 Top3</span>
+             <span class="chip">🌬️ Windy</span>
+
+  #detail (산 선택 시)
+    .d-head
+      .d-top → .d-icon(날씨이모지) / .d-info(.d-name .d-region .d-rating) / .d-temp
+      .d-tags → .tag 반복
+    .tabs
+      <button class="tab on" onclick="tab('weather')" id="t-weather">🌤 날씨·현장</button>
+      <button class="tab" onclick="tab('trail')"  id="t-trail">🥾 등산로</button>
+      <button class="tab" onclick="tab('food')"   id="t-food">🍽️ 맛집</button>
+      ※ 골프노노는 2개 탭이었으나, 등산 앱에는 코스 정보가 필수이므로 1개만 추가.
+        스타일·동작은 기존 .tab / .tab.on 규칙 그대로.
+    .panel#p-weather / .panel#p-trail / .panel#p-food
+
+### 4-3. .map-wrap
+  #map (카카오맵)
+  .locate-btn (📍, onclick="locateMe()")
+
+### 4-4. #sheet (모바일 바텀시트)
+  PC용 #detail과 완전히 동일한 내용을 s- 접두사 id로 복제.
+  (s-icon, s-name, s-region, s-temp, s-tags, sw-*, sp-weather, sp-trail, sp-food,
+   s-windy-iframe, s-cctv-select, s-cctv-video, s-cctv-overlay, s-cctv-meta)
+  .sheet-handle (44x5px, #d1d5db) + .sheet-close (✕)
+  기본 transform: translateY(100%), .open 시 translateY(0)
+  768px 이상에서 #sheet { display: none !important }
+  767px 이하에서 #sidebar { display: none }
+
+
+## 5. 데이터 — mountains.js
+
+### 5-1. 데이터 확보 방법 (중요)
+대한민국 산은 산림청 기준 약 4,440개입니다. 손으로 입력할 수 없으므로
+아래 **자동 수집 방식**으로 진행하세요.
+
+  1단계 — 공공데이터 다운로드
+    공공데이터포털(data.go.kr)에서 아래 데이터셋을 CSV로 받습니다.
+      · "산림청_전국 산 정보" (산 이름, 소재지, 높이, 위경도)
+      · "산림청_등산로 정보" (코스명, 거리, 소요시간, 난이도)
+      · "국립공원공단_국립공원 탐방로 정보"
+    파일을 /raw 폴더에 넣습니다.
+
+  2단계 — 변환 스크립트 작성 (scripts/build-mountains.js)
+    Node.js 스크립트를 만들어 CSV를 파싱하고 아래 스키마의 JS 배열로 변환한 뒤
+    data/mountains.js 로 저장합니다.
+      · 위경도가 없는 산은 주소 → 카카오 지오코딩 API로 좌표 보완
+      · 중복 산명은 "산이름(시군구)" 형태로 구분 (예: 백운산(광양), 백운산(포천))
+      · 높이 0 또는 좌표 없는 레코드는 제외
+      · 실행: node scripts/build-mountains.js
+
+  3단계 — 우선순위 태깅
+    전체 산을 다 넣되, 아래 기준으로 tier 필드를 부여해 지도 렌더링을 최적화합니다.
+      tier 1 : 100대 명산 + 국립공원 (지도 기본 표시)
+      tier 2 : 도립·군립공원, 등산로 정보 보유 산 (줌 레벨 9 이하에서 표시)
+      tier 3 : 나머지 전체 (줌 레벨 6 이하에서 표시)
+    → 4,000개 마커를 한 번에 그리면 지도가 멈추므로 반드시 tier 기반 렌더링 적용.
+    → 추가로 카카오맵 MarkerClusterer 라이브러리를 함께 적용할 것.
+
+### 5-2. 데이터 스키마
+  const MOUNTAINS = [
+    {
+      id: 'hallasan',              // 영문 소문자 slug (골프노노와 동일 방식)
+      name: '한라산',
+      region: '제주특별자치도 제주시',   // 골프노노 region 형식과 동일
+      lat: 33.3617,
+      lng: 126.5292,
+      alt: 1947,                   // 해발고도(m) — 골프노노의 holes 자리
+      type: '국립공원',             // 국립공원/도립공원/군립공원/일반
+      rating: 4.9,
+      tier: 1,
+      tags: ['1947m', '국립공원', '백록담'],   // 골프노노 tags와 동일 형식
+      difficulty: '고급',           // 초급/중급/고급
+      trails: [
+        { name: '성판악 코스', dist: '9.6km', time: '4시간30분', level: '중급',
+          desc: '가장 완만하나 거리가 길다' },
+        { name: '관음사 코스', dist: '8.7km', time: '5시간', level: '고급',
+          desc: '경사가 급하고 조망이 뛰어남' }
+      ],
+      season: ['봄', '가을', '겨울'],
+      phone: '064-713-9950',
+      // weather는 API 실패 시 폴백용 (골프노노와 동일 구조)
+      weather: { icon:'⛅', temp:12, desc:'구름 조금', wind:'북서 5m/s',
+                 hum:'60%', uv:'UV 4 (보통)', vis:'20km', rain:'강수확률 20%' }
+    },
+    // ...
+  ];
+
+### 5-3. tier 1 (반드시 수동 검증할 100대 명산)
+  가리산 가야산 가지산 감악산 강천산 계룡산 계방산 관악산 광교산 구봉산 금산 금오산
+  금정산 급월산 남산 내延산 내장산 대둔산 대암산 덕유산 덕항산 도락산 도봉산 두륜산
+  두타산 마니산 마이산 명성산 명지산 모악산 무등산 무학산 미륵산 민주지산 방장산
+  방태산 백덕산 백령도 백암산 백운산 변산 북한산 비슬산 사량도지리산 삼악산 서대산
+  선운산 설악산 소백산 속리산 수도산 신불산 아차산 연화산 오대산 오봉산 용문산 용화산
+  운장산 월악산 월출산 유명산 응봉산 인왕산 장안산 재약산 적상산 조계산 주왕산 주흘산
+  천관산 천마산 천태산 청량산 청옥산 추월산 축령산 치악산 칠갑산 칠보산 팔공산 팔봉산
+  한라산 함백산 화악산 황매산 황석산 황악산 회문산 희양산 지리산 조령산 대야산 운문산
+  간월산 고헌산 백암산 두위봉 태백산 오서산 계관산 마대산
+  ※ 위 목록의 정확한 좌표·고도는 공공데이터로 검증할 것.
+
+
+## 6. 기능별 상세 구현
+
+### 6-1. 지도 & 마커 (골프노노 코드 그대로)
+  - 초기 중심: new kakao.maps.LatLng(36.2, 127.8), level 13
+  - 마커 이미지: SVG 원형을 data URI로 생성 (골프노노 mkSvg 함수 그대로 사용)
+      기본:  16px, fill #22c55e, stroke #fff 2px
+      활성:  22px, fill #16a34a, stroke #fff 2px
+  - 마커 클릭 → select(m, marker) 호출
+  - select() 동작: 이전 마커 원복 → 현재 마커 활성 이미지 →
+                   map.setCenter → map.setLevel(7) → 오버레이 초기화 →
+                   날씨 fetch → 768px 미만이면 fillSheet+sheet.open, 아니면 fillDetail
+  - markerMap 객체로 id → marker 매핑 (검색에서 사용)
+  - 산 개수는 #cnt 뱃지에 "OOO개"로 표시
+  - [신규] MarkerClusterer 적용:
+      var clusterer = new kakao.maps.MarkerClusterer({
+        map, averageCenter: true, minLevel: 8,
+        styles: [{ width:'40px', height:'40px', background:'rgba(34,197,94,.85)',
+                   borderRadius:'50%', color:'#fff', textAlign:'center',
+                   lineHeight:'40px', fontWeight:'700', fontSize:'13px' }]
+      });
+  - [신규] 줌 레벨에 따른 tier 필터링:
+      kakao.maps.event.addListener(map, 'zoom_changed', renderMarkersByZoom);
+      level >= 10 → tier 1만 / level 7~9 → tier 1,2 / level <= 6 → 전체
+
+### 6-2. 날씨 (Open-Meteo)
+  요청 URL:
+    https://api.open-meteo.com/v1/forecast
+      ?latitude={lat}&longitude={lng}
+      &current=temperature_2m,relative_humidity_2m,apparent_temperature,
+               precipitation,weather_code,wind_speed_10m,wind_direction_10m
+      &hourly=temperature_2m,precipitation_probability,weather_code
+      &daily=weather_code,temperature_2m_max,temperature_2m_min,
+             precipitation_probability_max,uv_index_max
+      &timezone=Asia/Seoul&forecast_days=7
+
+  - AbortController로 5초 타임아웃 (골프노노와 동일)
+  - 실패 시 mountain.weather 폴백 반환
+  - WMO weather_code → 이모지 매핑 테이블 작성:
+      0:'☀️' 1:'🌤' 2:'⛅' 3:'☁️' 45,48:'🌫' 51,53,55:'🌦'
+      61,63,65:'🌧' 71,73,75:'🌨' 80,81,82:'🌦' 95,96,99:'⛈'
+  - 풍향: WIND_DIR 16방위 배열 (골프노노 windDir 함수 그대로)
+  - .w-card 안 .w-grid는 2열, 항목: 💨풍속 💧습도 🌧️강수확률 ☀️UV 👁시야
+    (골프노노와 완전 동일한 마크업)
+
+### 6-3. 등산 날씨 지수 (골프노노 "골프 날씨 지수"의 등산 버전)
+  ※ 카드 마크업/CSS는 .golf-index → .hike-index 로 이름만 바꾸고 스타일은 100% 동일
+    (배경 gradient, 7px 게이지바, 0.6s 트랜지션, .git-good/.git-warn/.git-bad 뱃지)
+
+  calcHikeIndex(weather, mountain) 계산식 (100점 만점):
+
+    [바람 30점]  풍속 m/s 기준
+      0~3   → 30
+      3~6   → 24
+      6~9   → 14
+      9~13  → 5
+      13+   → 0
+
+    [강수 30점]  날씨 설명 기준
+      맑음/구름조금        → 30
+      흐림                 → 20
+      이슬비/소나기        → 8
+      비/눈/뇌우           → 0
+
+    [기온 20점]  체감온도 기준 (등산은 골프보다 저온에 관대)
+      8~24°C   → 20
+      3~28°C   → 13
+      -3~32°C  → 6
+      그 외    → 0
+
+    [가시거리 10점]
+      15km+ → 10 / 8~15km → 7 / 3~8km → 3 / 3km 미만 → 0
+
+    [고도 보정 10점]  해발 1000m 이상은 체감 -5°C, 풍속 +30% 가중
+      alt < 800     → 10
+      800~1400      → 7  (고도 경고 뱃지 표시)
+      1400+         → 4  (강한 고도 경고 뱃지 표시)
+
+    [가시거리 상한 규칙]  가시거리는 등산 안전과 직결되므로, 위 5개 항목을 합산한
+      총점과 무관하게 아래 상한을 적용한다 (다른 항목이 만점이어도 이 상한을 넘을 수 없음).
+      가시거리 3km 미만 → 총점 상한 55점 (최대 등급 '등산 가능')
+      가시거리 1km 미만 → 총점 상한 30점 (최대 등급 '주의 필요')
+                          + 뱃지 "시야 불량 · 길 잃음 주의" (.git-bad)
+
+  등급 문구:
+    80 이상 → '등산 최적'   (#15803d)
+    55 이상 → '등산 가능'   (#ca8a04)
+    30 이상 → '주의 필요'   (#ea580c)
+    30 미만 → '입산 비권장' (#dc2626)
+
+  뱃지 예시 (골프노노 tag 방식 동일):
+    바람 양호 / 바람 6m/s / 강풍 11m/s
+    맑음 / 흐림 / 우천 위험
+    12°C 최적 / 2°C 저체온 주의
+    고도 1947m · 체감 -6°C
+    시야 불량 · 길 잃음 주의 (가시거리 1km 미만, .git-bad)
+    [신규] 일몰 2시간 전 · 하산 서두르세요  ← 아래 6-6 참조
+
+### 6-4. Windy 레이더 (골프노노와 완전 동일)
+  windyUrl(lat, lng, overlay) 함수 그대로 사용.
+  https://embed.windy.com/embed2.html?lat=&lon=&zoom=11&level=surface
+    &overlay={overlay}&product=ecmwf&menu=&message=true&marker=true
+    &calendar=now&type=map&location=coordinates&detail=true
+    &metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1
+
+  .radar-toggle 버튼 3개: 🌬️바람 / 🌧️강수(기본 on) / 🌡️기온
+  setRadarOverlay(overlay, iframeId, btn) 함수 그대로.
+  iframe 높이 PC 220px / 모바일 180px.
+  하단 안내문구: "💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함"
+  섹션 라벨: "🌧️ 비·바람 예보 레이더 (등산 특화)"
+
+### 6-5. CCTV (골프노노와 완전 동일 + 등산 특화)
+  - /api/cctv 서버리스 함수 호출 → ITS 국가교통정보센터 데이터
+  - 응답 배열에서 lat/lng 추출 (lat|latitude|mapy|y, lng|longitude|mapx|x 순 폴백)
+  - 스트림 URL은 filepath|streamurl|hls_url|url 순 폴백
+  - getDistance() 하버사인 공식으로 산 좌표에서 가까운 순 정렬, 상위 3개
+  - <select class="cctv-select"> 로 선택, onchange 시 playCctv()
+  - hls.js 사용, Hls.isSupported() 분기 + Safari native HLS 분기
+  - .cctv-overlay 에 스피너 + 메시지 + 재시도 버튼
+  - .cctv-meta 에 "📍 {이름} · {거리}km"
+  - hlsInstances 객체로 인스턴스 관리, 전환 시 destroy
+  - 섹션 라벨: "📹 인근 도로 CCTV 실시간"
+  - [신규] 국립공원 CCTV가 있으면 우선 표시, 없으면 도로 CCTV로 폴백
+
+### 6-6. [신규] 일출·일몰 & 입산통제 (등산 필수)
+  Open-Meteo daily에 sunrise, sunset 추가 요청.
+  .w-card 아래에 미니 칩 2개 (골프노노 .mini-chip 스타일 그대로):
+    🌅 일출 05:24  /  🌇 일몰 19:42
+  현재 시각이 일몰 2시간 전이면 지수 카드에 .git-warn 뱃지 추가.
+  현재 시각이 일몰 이후면 .git-bad 뱃지 "야간 입산 통제 시간".
+
+### 6-7. 등산로 탭 (#p-trail / #sp-trail)
+  ※ 맛집 카드(.food-card)의 CSS를 그대로 재사용. 클래스명만 .trail-card 로.
+     rank 원형 뱃지, 이름/메타/우측 값, 뱃지 목록, 하단 버튼 2개 구조 동일.
+
+  각 코스 카드:
+    .rank        → 코스 번호 (원형 #22c55e)
+    .trail-name  → 코스명
+    .trail-meta  → "거리 9.6km · 소요 4시간30분"
+    .trail-level → 우측 난이도 (초급 #22c55e / 중급 #ca8a04 / 고급 #dc2626)
+    .badges      → 난이도, 특징 뱃지 (.badge 스타일 그대로)
+    버튼 2개     → [🗺️ 카카오맵 길찾기](.kakao-dir-btn, #fee500)
+                   [ℹ️ 상세 정보](.naver-info-btn, #03c75a)
+  하단 .food-note → "산림청 등산로 데이터 기반"
+
+### 6-8. 맛집 탭 (골프노노와 완전 동일)
+  - /api/restaurants?lat=&lng=&radius=5000 서버리스 프록시 호출
+  - 카카오 로컬 category_group_code=FD6, 거리순 정렬 상위 3개
+  - .food-card 마크업 100% 동일:
+      .food-top(.rank / .food-info(.food-name .food-meta) / .food-price)
+      .badges
+      .food-btns([🗺️ 길찾기] .kakao-dir-btn + [🔍 정보] .naver-info-btn)
+  - 지도에 번호 CustomOverlay 3개 표시 (28px 흰 원 + #22c55e 테두리 2.5px)
+  - 5km 반경 점선 원 표시:
+      strokeWeight 1.5, strokeColor #22c55e, strokeOpacity .5, strokeStyle 'dashed',
+      fillColor #22c55e, fillOpacity .04
+  - 지도 마커 클릭 → highlightFoodCard(rank) + tab('food')
+  - 카드 클릭 → cardClick(rank) → 카드 하이라이트 + 지도 이동
+  - .food-card.hl 로 강조 (박스섀도 링)
+  - 하단 .food-note → "카카오 로컬 · 실시간"
+
+### 6-9. 내 위치 / 홈
+  locateMe()  : navigator.geolocation, 16px 파란 원 CustomOverlay,
+                map.setLevel(10). 실패 시 alert.
+  goHome()    : 마커 원복, 오버레이 제거, 중심 (36.2, 127.8) level 13,
+                #welcome 표시, #detail 숨김, #sheet .open 제거
+
+
+## 7. 보안 — API 키 처리 (매우 중요)
+
+기존 골프노노는 카카오 REST 키와 날씨 키가 index.html에 그대로 노출되어 있습니다.
+이 프로젝트에서는 **절대 반복하지 마세요.**
+
+  - 카카오맵 JavaScript 키만 HTML에 둡니다.
+    (JS 키는 노출이 전제이지만, 카카오 개발자센터에서 도메인을 반드시 등록해
+     https://wildpeaks.vercel.app 외 도메인에서 차단되게 설정)
+
+  - 카카오 REST 키, ITS 키는 절대 클라이언트에 두지 않습니다.
+    Vercel 환경변수로 등록하고 /api/ 함수에서만 process.env로 읽습니다.
+
+  api/restaurants.js 예시:
+    export default async function handler(req, res) {
+      const { lat, lng, radius = 5000 } = req.query;
+      const r = await fetch(
+        `https://dapi.kakao.com/v2/local/search/category.json` +
+        `?category_group_code=FD6&x=${lng}&y=${lat}&radius=${radius}&sort=distance`,
+        { headers: { Authorization: `KakaoAK ${process.env.KAKAO_REST_KEY}` } }
+      );
+      const data = await r.json();
+      res.setHeader('Cache-Control', 's-maxage=600');
+      res.status(200).json(data);
+    }
+
+  Vercel 환경변수 목록:
+    KAKAO_REST_KEY   카카오 REST API 키
+    ITS_API_KEY      국가교통정보센터 API 키
+
+
+## 8. 작업 순서 (이 순서대로 진행하고, 각 단계 끝나면 알려주세요)
+
+  [1단계] 골격
+    - index.html 생성. 골프노노 CSS 전체를 그대로 복사하고
+      .golf-index → .hike-index 등 이름만 치환.
+    - header / #sidebar / .map-wrap / #sheet 마크업 완성.
+    - 카카오맵 초기화, tier 1 명산 20개만 임시 하드코딩해서 마커 표시.
+    → 확인: 마커가 뜨고 클릭하면 사이드바에 이름이 나오는가?
+
+  [2단계] 데이터
+    - scripts/build-mountains.js 작성.
+    - 공공데이터 CSV → data/mountains.js 변환.
+    - MarkerClusterer + tier 기반 줌 렌더링 적용.
+    → 확인: #cnt 뱃지에 전체 산 개수가 뜨고, 지도가 버벅이지 않는가?
+
+  [3단계] 날씨
+    - Open-Meteo 연동, WMO 코드 매핑, 풍향 변환.
+    - 등산 날씨 지수 카드 (6-3 계산식).
+    - 일출/일몰 미니칩.
+    → 확인: 산 클릭 시 실제 기온과 지수 점수가 뜨는가?
+
+  [4단계] 레이더 + CCTV
+    - Windy iframe + 3버튼 토글.
+    - /api/cctv 서버리스 함수 + hls.js 재생.
+    → 확인: 레이더가 뜨고 CCTV 영상이 재생되는가?
+
+  [5단계] 등산로 + 맛집
+    - #p-trail 코스 카드.
+    - /api/restaurants 프록시 + 지도 번호 오버레이 + 5km 반경 원.
+    → 확인: 맛집 3개와 지도 번호 마커가 연동되는가?
+
+  [6단계] 모바일 + 마무리
+    - #sheet 바텀시트 전체 복제 (s- 접두사).
+    - 검색 드롭다운.
+    - vercel.json, README.md.
+    → 확인: 모바일 크기에서 바텀시트가 올라오는가?
+
+
+## 9. 완료 조건 체크리스트
+
+  [ ] 골프노노와 색상·여백·폰트가 육안으로 구분되지 않는다
+  [ ] 산 데이터가 tier별로 분류되어 전체 수록되어 있다
+  [ ] 지도 마커가 클러스터링되어 렉이 없다
+  [ ] 검색 → 마커 활성화 → 상세 표시 흐름이 골프노노와 동일하다
+  [ ] Open-Meteo 실제 기온이 표시된다
+  [ ] 등산 날씨 지수가 0~100 점수와 게이지바로 표시된다
+  [ ] Windy 레이더 3버튼 토글이 작동한다
+  [ ] CCTV가 hls.js로 재생되고 실패 시 재시도 버튼이 뜬다
+  [ ] 맛집 3개 + 지도 번호 마커 + 5km 반경 원이 연동된다
+  [ ] 767px 이하에서 바텀시트가 정상 작동한다
+  [ ] API 키가 HTML/JS 소스에 하나도 노출되지 않는다
+  [ ] Vercel 배포 후 정상 접속된다
+
+
+## 10. 작업 시 지켜야 할 태도
+
+  - 한 번에 전부 만들지 말고 8번 단계별로 진행하고, 각 단계마다 결과를 보고할 것.
+  - 임의로 디자인을 "개선"하지 말 것. 지시된 값 그대로 쓸 것.
+  - 데이터를 지어내지 말 것. 좌표나 고도가 불확실하면 표시하고 물어볼 것.
+  - 에러 발생 시 원인과 해결 방법을 한국어로 설명할 것.
+
+
+================================================================================
+                              프롬프트 끝
+================================================================================

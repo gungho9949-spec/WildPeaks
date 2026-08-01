@@ -1,0 +1,17 @@
+# 환경변수 (API 키 등 비밀값)
+.env
+.env.*
+!.env.example
+
+# 의존성
+node_modules/
+
+# Vercel
+.vercel/
+
+# 공공데이터 원본 CSV (용량 크고 재생성 가능)
+raw/
+
+# OS/에디터
+.DS_Store
+Thumbs.db
