@@ -262,6 +262,12 @@ header {
 
 /* 모바일 */
 @media (max-width: 767px) {
+  header { padding: 0 12px; gap: 6px; }
+  .logo-wrap { min-width: 0; flex-shrink: 1; }
+  .logo-wrap > div { min-width: 0; overflow: hidden; }
+  .logo-text { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .logo-sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count-badge { display: none; }
   .locate-btn { position: fixed !important; bottom: 24px !important; right: 16px !important; z-index: 1100 !important; }
   #sidebar { display: none; }
   #map { width: 100%; }
@@ -551,6 +557,17 @@ const MOUNTAINS = [
 var container = document.getElementById('map');
 var options = { center: new kakao.maps.LatLng(36.2, 127.8), level: 13 };
 var map = new kakao.maps.Map(container, options);
+
+// 모바일(767px 이하)은 지도 세로 폭이 좁아 고정 center/level로는 제주도가 잘리므로,
+// 전국 산 좌표가 전부 들어오도록 LatLngBounds로 자동 맞춤한다. 데스크톱은 그대로 유지.
+function fitMapMobile() {
+  if (window.innerWidth >= 768) return false;
+  const bounds = new kakao.maps.LatLngBounds();
+  MOUNTAINS.forEach(m => bounds.extend(new kakao.maps.LatLng(m.lat, m.lng)));
+  map.setBounds(bounds);
+  return true;
+}
+fitMapMobile();
 
 // 마커 이미지 (골프노노 mkSvg 그대로)
 const mkSvg = (fill, size) =>
@@ -1101,8 +1118,10 @@ function closeSheet() {
 
 function goHome() {
   if (activeMarker) { activeMarker.setImage(normalImg); activeMarker = null; }
-  map.setCenter(new kakao.maps.LatLng(36.2, 127.8));
-  map.setLevel(13);
+  if (!fitMapMobile()) {
+    map.setCenter(new kakao.maps.LatLng(36.2, 127.8));
+    map.setLevel(13);
+  }
   document.getElementById('welcome').style.display = 'flex';
   document.getElementById('detail').style.display = 'none';
   document.getElementById('sheet').classList.remove('open');
