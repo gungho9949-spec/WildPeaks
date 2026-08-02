@@ -31,8 +31,8 @@
                   https://api.open-meteo.com/v1/forecast
   레이더        : Windy iframe 임베드 (embed.windy.com/embed2.html)
   맛집          : 카카오 로컬 API (category_group_code=FD6) — 서버리스 프록시 경유
-  CCTV          : ITS 국가교통정보센터 API — 서버리스 프록시 경유
-  CCTV 재생     : hls.js (https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js)
+  국립공원 안내 : 국립공원공단 실시간영상 페이지로 연결하는 외부 링크 버튼만 제공
+                  (ITS 도로 CCTV 프록시는 산 정보에 맞지 않아 제거함 — 6-5 참고)
   폰트          : Noto Sans KR (400, 500, 600, 700)
   데이터 저장   : 정적 JS 배열 (mountains.js, restaurants-data.js)
   배포          : Vercel (GitHub main 브랜치 자동 배포)
@@ -46,7 +46,6 @@
   │   ├── mountains.js        ← 산 데이터 배열 (const MOUNTAINS = [...])
   │   └── restaurants-data.js ← 산별 맛집 정적 데이터 (선택)
   ├── api/
-  │   ├── cctv.js             ← ITS CCTV 프록시 (환경변수로 키 관리)
   │   ├── restaurants.js      ← 카카오 로컬 API 프록시 (REST 키 숨김)
   │   └── mountains.js        ← 산 목록 반환 (선택)
   ├── scripts/
@@ -192,7 +191,7 @@
 ### 4-4. #sheet (모바일 바텀시트)
   PC용 #detail과 완전히 동일한 내용을 s- 접두사 id로 복제.
   (s-icon, s-name, s-region, s-temp, s-tags, sw-*, sp-weather, sp-trail, sp-food,
-   s-windy-iframe, s-cctv-select, s-cctv-video, s-cctv-overlay, s-cctv-meta)
+   s-windy-iframe, s-cctv-knps-link)
   .sheet-handle (44x5px, #d1d5db) + .sheet-close (✕)
   기본 transform: translateY(100%), .open 시 translateY(0)
   768px 이상에서 #sheet { display: none !important }
@@ -380,18 +379,18 @@
   하단 안내문구: "💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함"
   섹션 라벨: "🌧️ 비·바람 예보 레이더 (등산 특화)"
 
-### 6-5. CCTV (골프노노와 완전 동일 + 등산 특화)
-  - /api/cctv 서버리스 함수 호출 → ITS 국가교통정보센터 데이터
-  - 응답 배열에서 lat/lng 추출 (lat|latitude|mapy|y, lng|longitude|mapx|x 순 폴백)
-  - 스트림 URL은 filepath|streamurl|hls_url|url 순 폴백
-  - getDistance() 하버사인 공식으로 산 좌표에서 가까운 순 정렬, 상위 3개
-  - <select class="cctv-select"> 로 선택, onchange 시 playCctv()
-  - hls.js 사용, Hls.isSupported() 분기 + Safari native HLS 분기
-  - .cctv-overlay 에 스피너 + 메시지 + 재시도 버튼
-  - .cctv-meta 에 "📍 {이름} · {거리}km"
-  - hlsInstances 객체로 인스턴스 관리, 전환 시 destroy
-  - 섹션 라벨: "📹 인근 도로 CCTV 실시간"
-  - [신규] 국립공원 CCTV가 있으면 우선 표시, 없으면 도로 CCTV로 폴백
+### 6-5. 국립공원 실시간영상 안내
+  ※ ITS 국가교통정보센터 CCTV는 고속도로·국도 카메라라 산 정상 부근에는 없는 경우가
+    대부분이라 실효성이 없어 완전히 제거함. /api/cctv, hls.js, loadCctv/playCctv/
+    retryCctv 등 관련 코드 전부 삭제. 대신 국립공원공단 공식 페이지로 안내하는
+    외부 링크 버튼만 제공한다.
+  - 위치: .panel#p-weather(및 sp-weather) 안, Windy 레이더 안내문구 바로 아래
+  - 노출 조건: mountain.type === '국립공원' 인 경우에만 표시 (그 외는 display:none)
+  - 마크업: <a id="cctv-knps-link" class="naver-info-btn" target="_blank" rel="noopener"
+            href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168">
+            🏞️ 국립공원 실시간영상 보기</a>
+    (모바일은 s-cctv-knps-link, 스타일은 .naver-info-btn 그대로 재사용)
+  - 버튼 아래 작은 안내문구(.food-note 스타일): "국립공원공단 공식 페이지로 이동합니다"
 
 ### 6-6. [신규] 일출·일몰 & 입산통제 (등산 필수)
   Open-Meteo daily에 sunrise, sunset 추가 요청.
@@ -446,7 +445,7 @@
     (JS 키는 노출이 전제이지만, 카카오 개발자센터에서 도메인을 반드시 등록해
      https://wildpeaks.vercel.app 외 도메인에서 차단되게 설정)
 
-  - 카카오 REST 키, ITS 키는 절대 클라이언트에 두지 않습니다.
+  - 카카오 REST 키는 절대 클라이언트에 두지 않습니다.
     Vercel 환경변수로 등록하고 /api/ 함수에서만 process.env로 읽습니다.
 
   api/restaurants.js 예시:
@@ -464,7 +463,6 @@
 
   Vercel 환경변수 목록:
     KAKAO_REST_KEY   카카오 REST API 키
-    ITS_API_KEY      국가교통정보센터 API 키
 
 
 ## 8. 작업 순서 (이 순서대로 진행하고, 각 단계 끝나면 알려주세요)
@@ -488,10 +486,10 @@
     - 일출/일몰 미니칩.
     → 확인: 산 클릭 시 실제 기온과 지수 점수가 뜨는가?
 
-  [4단계] 레이더 + CCTV
+  [4단계] 레이더 + 국립공원 안내
     - Windy iframe + 3버튼 토글.
-    - /api/cctv 서버리스 함수 + hls.js 재생.
-    → 확인: 레이더가 뜨고 CCTV 영상이 재생되는가?
+    - 국립공원인 산에는 국립공원공단 실시간영상 링크 버튼 노출.
+    → 확인: 레이더가 뜨고, 국립공원 산에서 링크 버튼이 새 탭으로 열리는가?
 
   [5단계] 등산로 + 맛집
     - #p-trail 코스 카드.
@@ -514,7 +512,7 @@
   [ ] Open-Meteo 실제 기온이 표시된다
   [ ] 등산 날씨 지수가 0~100 점수와 게이지바로 표시된다
   [ ] Windy 레이더 3버튼 토글이 작동한다
-  [ ] CCTV가 hls.js로 재생되고 실패 시 재시도 버튼이 뜬다
+  [ ] 국립공원인 산에서 "국립공원 실시간영상 보기" 버튼이 새 탭으로 열린다
   [ ] 맛집 3개 + 지도 번호 마커 + 5km 반경 원이 연동된다
   [ ] 767px 이하에서 바텀시트가 정상 작동한다
   [ ] API 키가 HTML/JS 소스에 하나도 노출되지 않는다
