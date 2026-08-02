@@ -247,6 +247,19 @@ header {
 .mini-chip-icon { font-size: 18px; margin-bottom: 4px; }
 .mini-chip-val { font-size: 12px; color: #4b5563; font-weight: 500; }
 
+/* 온보딩 팝업 */
+#onboard-overlay {
+  display: none; position: fixed; inset: 0; z-index: 99999;
+  background: rgba(0,0,0,.45);
+  align-items: center; justify-content: center; padding: 16px;
+}
+#onboard-overlay.open { display: flex; }
+#onboard-modal {
+  background: #fff; border-radius: 16px; width: 100%; max-width: 520px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 8px 40px rgba(0,0,0,.32);
+}
+
 /* 모바일 */
 @media (max-width: 767px) {
   .locate-btn { position: fixed !important; bottom: 24px !important; right: 16px !important; z-index: 1100 !important; }
@@ -270,6 +283,7 @@ header {
   }
   .sheet-close { position: absolute; top: 12px; right: 14px; background: none; border: none; color: #9ca3af; font-size: 20px; cursor: pointer; }
   .search-input { width: 130px; }
+  #onboard-modal { width: 90vw; max-width: 90vw; }
 }
 @media (min-width: 768px) { #sheet { display: none !important; } }
 </style>
@@ -433,6 +447,53 @@ header {
   </div>
   <div class="panel" id="sp-trail"><div id="s-trail-list"></div></div>
   <div class="panel" id="sp-food"><div id="s-food-list"></div></div>
+</div>
+
+<!-- 첫 방문자 온보딩 팝업 -->
+<div id="onboard-overlay">
+  <div id="onboard-modal">
+    <div style="background:linear-gradient(135deg,#22c55e,#16a34a);border-radius:16px 16px 0 0;padding:36px 24px 28px;text-align:center;">
+      <div style="font-size:56px;margin-bottom:10px;line-height:1;">🏔️</div>
+      <div style="font-size:28px;font-weight:700;color:#fff;letter-spacing:-0.5px;">WildPeaks</div>
+      <div style="font-size:15px;color:rgba(255,255,255,.9);margin-top:8px;font-weight:500;">대한민국 명산 실시간 날씨 · 맛집 정보</div>
+    </div>
+    <div style="padding:24px 20px 8px;">
+      <div style="font-size:13px;color:#6b7280;text-align:center;margin-bottom:16px;">전국 <span class="onboard-count">0</span>개 명산 정보를 한눈에</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:flex-start;gap:12px;background:#f0fdf4;border-radius:12px;padding:12px 14px;">
+          <span style="font-size:26px;flex-shrink:0;">☀️</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;color:#15803d;">실시간 날씨 + 등산 날씨 지수</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">지금 산에 갈 수 있는지 점수로 확인</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:12px;background:#eff6ff;border-radius:12px;padding:12px 14px;">
+          <span style="font-size:26px;flex-shrink:0;">🌧️</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;color:#1d4ed8;">비·바람 예보 레이더</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">Windy 기반 등산 특화 날씨 지도</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:12px;background:#fff7ed;border-radius:12px;padding:12px 14px;">
+          <span style="font-size:26px;flex-shrink:0;">🍽️</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;color:#c2410c;">주변 맛집 Top 3</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">산 입구 5km 반경 인기 맛집</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:12px;background:#faf5ff;border-radius:12px;padding:12px 14px;">
+          <span style="font-size:26px;flex-shrink:0;">🔍</span>
+          <div>
+            <div style="font-weight:700;font-size:14px;color:#7c3aed;">전국 <span class="onboard-count">0</span>개 명산</div>
+            <div style="font-size:12px;color:#6b7280;margin-top:2px;">이름 검색 또는 지도에서 바로 클릭</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:16px 20px 24px;">
+      <button id="onboard-start-btn" style="width:100%;padding:14px;background:#22c55e;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;">시작하기</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1058,6 +1119,28 @@ function locateMe() {
     () => alert('위치 정보를 가져올 수 없습니다.')
   );
 }
+
+// ── 첫 방문자 온보딩 팝업 ────────────────────────────────────────
+(function() {
+  const ONBOARD_KEY = 'wildpeaks_onboarded';
+  const overlay = document.getElementById('onboard-overlay');
+  document.querySelectorAll('.onboard-count').forEach(el => { el.textContent = MOUNTAINS.length; });
+
+  function closeOnboard() {
+    overlay.classList.remove('open');
+    localStorage.setItem(ONBOARD_KEY, '1');
+  }
+
+  if (!localStorage.getItem(ONBOARD_KEY)) {
+    overlay.classList.add('open');
+  }
+
+  document.getElementById('onboard-start-btn').addEventListener('click', closeOnboard);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeOnboard(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeOnboard();
+  });
+})();
 </script>
 </body>
 </html>
