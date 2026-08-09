@@ -544,11 +544,15 @@ var map = new kakao.maps.Map(container, options);
 
 // 모바일(767px 이하)은 지도 세로 폭이 좁아 고정 center/level로는 제주도가 잘리므로,
 // 전국 산 좌표가 전부 들어오도록 LatLngBounds로 자동 맞춤한다. 데스크톱은 그대로 유지.
+// 대한민국 고정 범위 (남서: 마라도 아래, 북동: 울릉도 위) — 산 데이터의 좌표
+// 이상치에 영향받지 않도록, 산 좌표로 bounds를 계산하지 않고 이 값을 그대로 쓴다.
+const KOREA_BOUNDS = new kakao.maps.LatLngBounds(
+  new kakao.maps.LatLng(33.0, 124.5),
+  new kakao.maps.LatLng(38.7, 131.9)
+);
 function fitMapMobile() {
   if (window.innerWidth >= 768) return false;
-  const bounds = new kakao.maps.LatLngBounds();
-  MOUNTAINS.forEach(m => bounds.extend(new kakao.maps.LatLng(m.lat, m.lng)));
-  map.setBounds(bounds);
+  map.setBounds(KOREA_BOUNDS);
   return true;
 }
 fitMapMobile();
