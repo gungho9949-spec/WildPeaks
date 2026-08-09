@@ -239,13 +239,13 @@ header {
 .trail-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
 .trail-level { font-size: 13px; font-weight: 700; flex-shrink: 0; }
 
-.mini-weather { display: flex; gap: 8px; margin-top: 16px; }
-.mini-chip {
-  flex: 1; background: #f9fafb; border: 1px solid #e5e7eb;
-  border-radius: 10px; padding: 10px 8px; text-align: center;
+.sun-chip {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+  padding: 8px 12px; margin-top: 10px;
+  font-size: 13px; color: #374151; font-weight: 500;
 }
-.mini-chip-icon { font-size: 18px; margin-bottom: 4px; }
-.mini-chip-val { font-size: 12px; color: #4b5563; font-weight: 500; }
+.sun-chip-sep { color: #d1d5db; }
 
 /* 온보딩 팝업 */
 #onboard-overlay {
@@ -366,9 +366,10 @@ header {
           </div>
         </div>
         <div id="hike-index-card"></div>
-        <div class="mini-weather">
-          <div class="mini-chip"><div class="mini-chip-icon">🌅</div><div class="mini-chip-val" id="sunrise-val">–</div></div>
-          <div class="mini-chip"><div class="mini-chip-icon">🌇</div><div class="mini-chip-val" id="sunset-val">–</div></div>
+        <div class="sun-chip">
+          <span>🌅 <span id="sunrise-val">–</span></span>
+          <span class="sun-chip-sep">·</span>
+          <span>🌇 <span id="sunset-val">–</span></span>
         </div>
 
         <div class="section-label">🌧️ 비·바람 예보 레이더 (등산 특화)</div>
@@ -377,7 +378,7 @@ header {
           <button class="r-btn on" onclick="setRadarOverlay('rain','windy-iframe',this)">🌧️ 강수</button>
           <button class="r-btn" onclick="setRadarOverlay('temp','windy-iframe',this)">🌡️ 기온</button>
         </div>
-        <iframe id="windy-iframe" frameborder="0" style="width:100%;height:220px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+        <iframe id="windy-iframe" frameborder="0" style="width:100%;height:320px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
         <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:6px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
 
         <a id="cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;">🏞️ 국립공원 실시간영상 보기</a>
@@ -434,9 +435,10 @@ header {
       </div>
     </div>
     <div id="s-hike-index-card"></div>
-    <div class="mini-weather">
-      <div class="mini-chip"><div class="mini-chip-icon">🌅</div><div class="mini-chip-val" id="s-sunrise-val">–</div></div>
-      <div class="mini-chip"><div class="mini-chip-icon">🌇</div><div class="mini-chip-val" id="s-sunset-val">–</div></div>
+    <div class="sun-chip">
+      <span>🌅 <span id="s-sunrise-val">–</span></span>
+      <span class="sun-chip-sep">·</span>
+      <span>🌇 <span id="s-sunset-val">–</span></span>
     </div>
 
     <div class="section-label">🌧️ 비·바람 예보 레이더 (등산 특화)</div>
@@ -445,7 +447,7 @@ header {
       <button class="r-btn on" onclick="setRadarOverlay('rain','s-windy-iframe',this)">🌧️ 강수</button>
       <button class="r-btn" onclick="setRadarOverlay('temp','s-windy-iframe',this)">🌡️ 기온</button>
     </div>
-    <iframe id="s-windy-iframe" frameborder="0" style="width:100%;height:180px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+    <iframe id="s-windy-iframe" frameborder="0" style="width:100%;height:260px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
     <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:6px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
 
     <a id="s-cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;">🏞️ 국립공원 실시간영상 보기</a>
@@ -825,7 +827,7 @@ function fillWeather(prefix, weather) {
 let activeMountain = null;
 
 function windyUrl(lat, lng, overlay) {
-  return `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lng}&detailLat=${lat}&detailLon=${lng}&zoom=11&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=true&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+  return `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lng}&detailLat=${lat}&detailLon=${lng}&zoom=11&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=false&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
 }
 function fillRadar(iframeId, m) {
   const iframe = document.getElementById(iframeId);
