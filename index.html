@@ -1053,11 +1053,11 @@ function clearFoodOverlays() {
   if (foodRadiusCircle) { foodRadiusCircle.setMap(null); foodRadiusCircle = null; }
 }
 
-function showRadiusCircle(m) {
+function showRadiusCircle(m, radiusM) {
   if (foodRadiusCircle) { foodRadiusCircle.setMap(null); foodRadiusCircle = null; }
   foodRadiusCircle = new kakao.maps.Circle({
     center: new kakao.maps.LatLng(m.lat, m.lng),
-    radius: 5000,
+    radius: radiusM,
     strokeWeight: 1.5, strokeColor: '#22c55e', strokeOpacity: 0.5, strokeStyle: 'dashed',
     fillColor: '#22c55e', fillOpacity: 0.04,
   });
@@ -1097,17 +1097,34 @@ function cardClick(rank) {
   if (pos) map.setCenter(new kakao.maps.LatLng(pos.lat, pos.lng));
 }
 
+// 산 정상 근처는 5km 안에 식당이 별로 없는 경우가 많아서, 결과가 5개 미만이면
+// 10km -> 15km로 반경을 넓혀가며 재시도한다. 5개를 채우는 순간(또는 15km까지 다 써도)
+// 거기서 멈추고, 그때 쓴 반경(radiusUsed)을 같이 반환해서 화면에 표시한다.
+const RESTAURANT_RADII_M = [5000, 10000, 15000];
+const RESTAURANT_MIN_RESULTS = 5;
+
+async function fetchRestaurantsAtRadius(m, radius) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const res = await fetch(`/api/restaurants?lat=${m.lat}&lng=${m.lng}&radius=${radius}`, { signal: ctrl.signal });
+  clearTimeout(timer);
+  if (!res.ok) throw new Error('restaurants fetch failed');
+  const data = await res.json();
+  return Array.isArray(data.documents) ? data.documents : [];
+}
+
 async function fetchRestaurants(m) {
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 7000);
-    const res = await fetch(`/api/restaurants?lat=${m.lat}&lng=${m.lng}&radius=5000`, { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) throw new Error('restaurants fetch failed');
-    const data = await res.json();
-    return Array.isArray(data.documents) ? data.documents : [];
+    let places = [];
+    let radiusUsed = RESTAURANT_RADII_M[0];
+    for (const radius of RESTAURANT_RADII_M) {
+      places = await fetchRestaurantsAtRadius(m, radius);
+      radiusUsed = radius;
+      if (places.length >= RESTAURANT_MIN_RESULTS) break;
+    }
+    return { places, radiusUsed };
   } catch {
-    return null; // null = 서버/키 오류(재시도 가능), [] = 정상 응답이나 인근 데이터 없음
+    return null; // null = 서버/키 오류(재시도 가능)
   }
 }
 
@@ -1152,6 +1169,7 @@ function attachRating(mountainName, item) {
 
 // 정렬 전 원본(카카오 정확도순) 보관 — "추천순" 선택 시 이 순서를 그대로 쓴다
 let foodRaw = [];
+let foodRadiusUsed = null; // 5km에서 5개 미만이면 10km, 15km로 넓혀가며 검색한 최종 반경(m)
 
 function setFoodSort(sortType, prefix) {
   document.getElementById(`${prefix}fsort-dist`)?.classList.toggle('on', sortType === 'dist');
@@ -1172,7 +1190,10 @@ function applyFoodFilter(prefix, sortType) {
   console.log(`[food sort] type=${sortType} prefix="${prefix}"`);
   console.log('  정렬 전(foodRaw 원본):', beforeOrder);
   console.log('  정렬 후(렌더링될 순서):', afterOrder);
-  el.innerHTML = items.map((r, i) => renderEnrichedCard(r, i)).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
+  const radiusLabel = foodRadiusUsed
+    ? `<div class="food-note" style="text-align:left;color:#6b7280;margin-bottom:8px;">📍 반경 ${foodRadiusUsed / 1000}km 내 맛집</div>`
+    : '';
+  el.innerHTML = radiusLabel + items.map((r, i) => renderEnrichedCard(r, i)).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
   console.log('  DOM 반영 후 카드 이름:', Array.from(el.querySelectorAll('.food-card a[style*="underline"]')).map(a => a.textContent));
 }
 
@@ -1249,27 +1270,31 @@ async function loadFood(containerId, m) {
   if (el) el.innerHTML = '<p class="food-loading">🔍 맛집 정보를 불러오는 중...</p>';
   clearFoodOverlays();
   foodRaw = [];
+  foodRadiusUsed = null;
 
-  const places = await fetchRestaurants(m);
+  const result = await fetchRestaurants(m);
   const isMobile = prefix === 's-';
 
-  if (places === null) {
+  if (result === null) {
     if (el) el.innerHTML =
       '<p class="food-loading">맛집 정보를 가져올 수 없습니다<br>(카카오 REST API 키 확인 필요)</p>' +
       `<div style="text-align:center;margin-top:8px;"><button onclick="retryFood(${isMobile})" style="background:#22c55e;color:#fff;border:none;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;">🔄 다시 시도</button></div>`;
     return;
   }
+
+  const { places, radiusUsed } = result;
+
   if (!places.length) {
-    if (el) el.innerHTML = '<p class="food-loading">인근 5km 내 맛집 정보가 없습니다</p><div class="food-note">카카오 로컬 · 실시간</div>';
+    if (el) el.innerHTML = '<p class="food-loading">이 산 근처엔 등록된 맛집 정보가 부족합니다</p><div class="food-note">카카오 로컬 · 실시간 (반경 15km까지 확인함)</div>';
     return;
   }
 
-  console.log('[food raw] 카카오 원본 documents[0].distance:', places[0]?.distance, typeof places[0]?.distance);
+  console.log(`[food raw] 반경 ${radiusUsed}m에서 ${places.length}건 찾음`);
   foodRaw = places.slice(0, 5).map(toFoodItem).map(item => attachRating(m.name, item));
-  console.log('[food raw] foodRaw[0].distance(변환후, km):', foodRaw[0]?.distance, typeof foodRaw[0]?.distance);
+  foodRadiusUsed = radiusUsed;
 
   addFoodMarkers(foodRaw);
-  showRadiusCircle(m);
+  showRadiusCircle(m, radiusUsed);
 
   // 정렬 토글 초기 상태 = 추천순(카카오 정확도순)
   document.getElementById(`${prefix}fsort-rating`)?.classList.add('on');
