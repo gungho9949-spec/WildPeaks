@@ -225,6 +225,18 @@ header {
 }
 .naver-info-btn:hover { opacity: .85; }
 .food-loading { text-align: center; padding: 24px; color: #9ca3af; font-size: 13px; }
+.food-ctrl {
+  padding: 8px 12px 4px;
+  border-bottom: 1px solid #f3f4f6;
+  background: #fff;
+  position: sticky; top: 0; z-index: 10;
+}
+.fsort-btn {
+  padding: 5px 14px; border-radius: 20px;
+  border: 1.5px solid #e5e7eb; background: #fff;
+  font-size: 12px; cursor: pointer; font-weight: 600; color: #6b7280;
+}
+.fsort-btn.on { background: #16a34a; color: #fff; border-color: #16a34a; }
 .food-note { text-align: center; font-size: 11px; color: #9ca3af; margin-top: 2px; }
 
 /* 등산로 카드 (food-card CSS 재사용, 클래스명만 trail-card) */
@@ -407,7 +419,15 @@ header {
         <p id="cctv-knps-note" style="display:none;font-size:11px;color:#9ca3af;text-align:center;margin-top:4px;margin-bottom:14px;">국립공원공단 공식 페이지로 이동합니다</p>
       </div>
       <div class="panel" id="p-trail"><div id="trail-list"></div></div>
-      <div class="panel" id="p-food"><div id="food-list"></div></div>
+      <div class="panel" id="p-food">
+        <div class="food-ctrl">
+          <div class="food-sort" style="display:flex;gap:6px;">
+            <button class="fsort-btn on" id="fsort-rating" onclick="setFoodSort('rating','')">🔍 추천순</button>
+            <button class="fsort-btn" id="fsort-dist" onclick="setFoodSort('dist','')">📍 거리순</button>
+          </div>
+        </div>
+        <div id="food-list"></div>
+      </div>
     </div>
   </div>
 
@@ -476,7 +496,15 @@ header {
     <p id="s-cctv-knps-note" style="display:none;font-size:11px;color:#9ca3af;text-align:center;margin-top:4px;margin-bottom:14px;">국립공원공단 공식 페이지로 이동합니다</p>
   </div>
   <div class="panel" id="sp-trail"><div id="s-trail-list"></div></div>
-  <div class="panel" id="sp-food"><div id="s-food-list"></div></div>
+  <div class="panel" id="sp-food">
+    <div class="food-ctrl">
+      <div class="food-sort" style="display:flex;gap:6px;">
+        <button class="fsort-btn on" id="s-fsort-rating" onclick="setFoodSort('rating','s-')">🔍 추천순</button>
+        <button class="fsort-btn" id="s-fsort-dist" onclick="setFoodSort('dist','s-')">📍 거리순</button>
+      </div>
+    </div>
+    <div id="s-food-list"></div>
+  </div>
 </div>
 
 <!-- 첫 방문자 온보딩 팝업 -->
@@ -1036,13 +1064,113 @@ function retryFood(isMobile) {
   loadFood(isMobile ? 's-food-list' : 'food-list', activeMountain);
 }
 
+// 카카오 로컬 API 원본 문서 -> 카드 렌더링에 쓰는 필드로 매핑.
+// rating/reviewCount는 카카오 로컬 API가 안 주는 값이라 항상 undefined로 남는다
+// (renderEnrichedCard가 이미 조건부 처리라 별점 줄이 그냥 안 뜬다).
+function toFoodItem(p) {
+  return {
+    name: p.place_name,
+    category: (p.category_name || '').split(' > ').pop() || '',
+    phone: p.phone || '',
+    address: p.road_address_name || p.address_name || '',
+    lat: parseFloat(p.y), lng: parseFloat(p.x),
+    distance: p.distance != null ? parseInt(p.distance, 10) / 1000 : null, // km
+    kakaoUrl: p.place_url,
+  };
+}
+
+// 정렬 전 원본(카카오 정확도순) 보관 — "추천순" 선택 시 이 순서를 그대로 쓴다
+let foodRaw = [];
+
+function setFoodSort(sortType, prefix) {
+  document.getElementById(`${prefix}fsort-dist`)?.classList.toggle('on', sortType === 'dist');
+  document.getElementById(`${prefix}fsort-rating`)?.classList.toggle('on', sortType === 'rating');
+  applyFoodFilter(prefix, sortType);
+}
+
+function applyFoodFilter(prefix, sortType) {
+  const el = document.getElementById(`${prefix}food-list`);
+  if (!el) return;
+  let items = [...foodRaw];
+  if (sortType === 'dist') {
+    items.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  }
+  // sortType === 'rating'(추천순)이면 정렬하지 않고 카카오가 반환한 원래 순서(정확도순) 유지
+  el.innerHTML = items.map((r, i) => renderEnrichedCard(r, i)).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
+}
+
+function renderEnrichedCard(r, idx) {
+  const rank = idx + 1;
+
+  const ratingHtml = r.rating
+    ? `<span style="font-size:12px;color:#f59e0b;font-weight:600;">⭐ ${r.rating}</span>
+       ${r.reviewCount ? `<span style="font-size:11px;color:#9ca3af;"> (리뷰 ${r.reviewCount.toLocaleString()}개)</span>` : ''}`
+    : '';
+
+  const phoneHtml = r.phone
+    ? `<a href="tel:${r.phone}" onclick="event.stopPropagation()" style="font-size:12px;color:#16a34a;text-decoration:none;">📞 ${r.phone}</a>`
+    : '';
+
+  const distHtml = r.distance != null
+    ? `<span style="font-size:11px;color:#9ca3af;">${r.distance < 1 ? Math.round(r.distance*1000)+'m' : r.distance.toFixed(1)+'km'}</span>`
+    : '';
+
+  const catTag = r.category
+    ? `<span style="font-size:11px;padding:2px 7px;border-radius:8px;background:#f0fdf4;color:#15803d;font-weight:600;">${r.category}</span>`
+    : '';
+
+  const kakaoBtn = r.kakaoUrl
+    ? `<a href="${r.kakaoUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+         style="font-size:12px;padding:4px 10px;border-radius:10px;background:#f3f4f6;color:#374151;text-decoration:none;">카카오맵</a>`
+    : '';
+
+  const nameEnc = encodeURIComponent(r.name);
+  const lat = r.lat, lng = r.lng;
+
+  const tmapBtn = lat && lng
+    ? `<a href="tmap://route?goalname=${nameEnc}&goalx=${lng}&goaly=${lat}"
+         onclick="event.stopPropagation();setTimeout(()=>window.open('https://tmap.life/','_blank'),1500)"
+         style="font-size:12px;padding:4px 10px;border-radius:10px;background:#e0f2fe;color:#0369a1;text-decoration:none;">TMAP</a>`
+    : '';
+
+  const naverFallback = `https://map.naver.com/p/search/${nameEnc}`;
+  const naverBtn = lat && lng
+    ? `<a href="nmap://route/car?dlat=${lat}&dlng=${lng}&dname=${nameEnc}&appname=wildpeaks"
+         onclick="event.stopPropagation();setTimeout(()=>window.open('${naverFallback}','_blank'),1500)"
+         style="font-size:12px;padding:4px 10px;border-radius:10px;background:#dcfce7;color:#15803d;text-decoration:none;">네이버 길찾기</a>`
+    : '';
+
+  const sigungu = (r.address || '').split(' ').find(w => /[시군구]$/.test(w)) || '';
+  const naverSearchUrl = `https://m.search.naver.com/search.naver?where=m_place&query=${encodeURIComponent(r.name + (sigungu ? ' ' + sigungu : ''))}`;
+
+  return `
+  <div class="food-card" data-rank="${rank}" onclick="cardClick(${rank})">
+    <div style="display:flex;gap:12px;align-items:flex-start;">
+      <div style="min-width:28px;height:28px;border-radius:50%;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;">${rank}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">${catTag}${distHtml}</div>
+        <div style="font-weight:700;font-size:14px;margin-bottom:2px;">
+          <a href="${naverSearchUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+             style="color:#15803d;text-decoration:underline;text-underline-offset:2px;">${r.name}</a>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">${ratingHtml}</div>
+        ${r.address ? `<div style="font-size:11px;color:#9ca3af;margin-bottom:4px;">📍 ${r.address}</div>` : ''}
+        ${phoneHtml ? `<div style="margin-bottom:6px;">${phoneHtml}</div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">${kakaoBtn}${tmapBtn}${naverBtn}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
 async function loadFood(containerId, m) {
+  const prefix = containerId.startsWith('s-') ? 's-' : '';
   const el = document.getElementById(containerId);
   if (el) el.innerHTML = '<p class="food-loading">🔍 맛집 정보를 불러오는 중...</p>';
   clearFoodOverlays();
+  foodRaw = [];
 
   const places = await fetchRestaurants(m);
-  const isMobile = containerId.startsWith('s-');
+  const isMobile = prefix === 's-';
 
   if (places === null) {
     if (el) el.innerHTML =
@@ -1055,37 +1183,15 @@ async function loadFood(containerId, m) {
     return;
   }
 
-  const top3 = places.slice(0, 3).map(p => {
-    const distNum = parseInt(p.distance, 10) || 0;
-    return {
-      name: p.place_name,
-      lat: parseFloat(p.y), lng: parseFloat(p.x),
-      dist: distNum ? (distNum >= 1000 ? (distNum / 1000).toFixed(1) + 'km' : distNum + 'm') : '–',
-      category: (p.category_name || '').split(' > ').pop() || '',
-      placeUrl: p.place_url,
-    };
-  });
+  foodRaw = places.slice(0, 5).map(toFoodItem);
 
-  addFoodMarkers(top3);
+  addFoodMarkers(foodRaw);
   showRadiusCircle(m);
 
-  if (el) {
-    el.innerHTML = top3.map((r, i) => `
-      <div class="food-card" data-rank="${i + 1}" onclick="cardClick(${i + 1})">
-        <div class="food-top">
-          <div class="rank">${i + 1}</div>
-          <div class="food-info">
-            <div class="food-name">${r.name}</div>
-            <div class="food-meta">${r.category}${r.dist ? ' · ' + r.dist : ''}</div>
-          </div>
-        </div>
-        <div class="badges">${r.category ? `<span class="badge">${r.category}</span>` : ''}</div>
-        <div class="food-btns">
-          <button class="kakao-dir-btn" onclick="event.stopPropagation();window.open('https://map.kakao.com/link/to/${encodeURIComponent(r.name)},${r.lat},${r.lng}','_blank')">🗺️ 길찾기</button>
-          <button class="naver-info-btn" onclick="event.stopPropagation();window.open('${r.placeUrl || ('https://search.naver.com/search.naver?query=' + encodeURIComponent(r.name))}','_blank')">🔍 정보</button>
-        </div>
-      </div>`).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
-  }
+  // 정렬 토글 초기 상태 = 추천순(카카오 정확도순)
+  document.getElementById(`${prefix}fsort-rating`)?.classList.add('on');
+  document.getElementById(`${prefix}fsort-dist`)?.classList.remove('on');
+  applyFoodFilter(prefix, 'rating');
 }
 
 async function select(m, marker) {
