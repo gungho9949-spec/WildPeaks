@@ -593,17 +593,38 @@ var container = document.getElementById('map');
 var options = { center: new kakao.maps.LatLng(36.2, 127.8), level: 13 };
 var map = new kakao.maps.Map(container, options);
 
-// 모바일(767px 이하)은 지도 세로 폭이 좁아 고정 center/level로는 제주도가 잘리므로,
-// 전국 산 좌표가 전부 들어오도록 LatLngBounds로 자동 맞춤한다. 데스크톱은 그대로 유지.
-// 대한민국 고정 범위 (남서: 마라도 아래, 북동: 울릉도 위) — 산 데이터의 좌표
-// 이상치에 영향받지 않도록, 산 좌표로 bounds를 계산하지 않고 이 값을 그대로 쓴다.
-const KOREA_BOUNDS = new kakao.maps.LatLngBounds(
-  new kakao.maps.LatLng(33.0, 124.5),
-  new kakao.maps.LatLng(38.7, 131.9)
-);
+// 모바일(767px 이하)은 지도 폭이 좁아 고정 center/level로는 제주도가 잘리는 문제가 있었다.
+// LatLngBounds로 자동 맞춤(setBounds)해봤지만, 대한민국 경도 범위(~7.4도)가 좁은 모바일
+// 가로폭에서 항상 병목이라 카카오가 정수 레벨 중 더 축소된 쪽(14)으로 반올림해버려서,
+// 세로 여백이 아무리 남아도 북한·일본까지 넓게 보이는 문제가 있었다(필터바 유무와 무관,
+// 실측으로 확인함). 그래서 모바일은 자동 계산 대신 수동으로 고정한 center/level을 쓴다.
+//
+// level 13에서 "개성 라벨 제외"와 "설악산(100대 명산) 포함"이 동시에 안 됨을 실측으로
+// 확인함(위도가 개성 37.97도, 설악산 38.08도로 거의 붙어있음) — 설악산을 우선해서
+// center 위도를 36.0에서 시작하되, 화면 상단에 "개성" 지명 라벨이 살짝 걸치는 건 허용.
+// (예전 문제는 북한 전역+일본까지 넓게 보이던 것이라 차원이 다름)
+//
+// 문제는 세로로 긴 화면(예: 375x812)에서는 같은 level 13이라도 세로로 보이는 위도 범위
+// 자체가 넓어져서 화면 상단이 평양(위도 39.02) 근처까지 올라가 버린다는 것 — 화면 "폭"만
+// 고려해선 해결이 안 되고 실제 컨테이너 "높이"에 따라 달라진다. 그래서 center/level을
+// 고정만 하지 않고, 일단 설정한 뒤 실제 getBounds()로 북쪽 경계를 측정해서 목표치보다
+// 넘치면 그 초과분만큼 center를 남쪽으로 보정한다 — 화면 높이가 얼마든 결과가 일관된다.
+// 울릉도·독도는 초기 화면엔 안 보이지만 사용자가 줌아웃하면 언제든 볼 수 있어 허용.
+// 데스크톱은 원래부터 이 로직을 타지 않고 위 options의 고정 center/level(36.2, 127.8 / 13)을
+// 그대로 쓰므로 변경 없음.
+const MOBILE_NE_LAT_LIMIT = 38.2; // 평양(39.02) 확실히 제외, 설악산(38.08)은 포함되게
+
 function fitMapMobile() {
   if (window.innerWidth >= 768) return false;
-  map.setBounds(KOREA_BOUNDS);
+  map.setCenter(new kakao.maps.LatLng(36.0, 127.7));
+  map.setLevel(13);
+
+  const neLat = map.getBounds().getNorthEast().getLat();
+  if (neLat > MOBILE_NE_LAT_LIMIT) {
+    const overshoot = neLat - MOBILE_NE_LAT_LIMIT;
+    const c = map.getCenter();
+    map.setCenter(new kakao.maps.LatLng(c.getLat() - overshoot, c.getLng()));
+  }
   return true;
 }
 fitMapMobile();
