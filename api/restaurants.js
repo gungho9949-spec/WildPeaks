@@ -13,8 +13,11 @@ module.exports = async (req, res) => {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
+    // sort 파라미터를 안 주면 카카오 기본값인 정확도순(accuracy)으로 온다.
+    // "거리순" 정렬은 프론트에서 documents[].distance 필드로 직접 처리하므로,
+    // 여기서 sort=distance를 강제하면 "추천순"(원본 순서 보존)이 거리순과 똑같아져 버린다.
     const r = await fetch(
-      `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=FD6&x=${lng}&y=${lat}&radius=${radius}&sort=distance`,
+      `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=FD6&x=${lng}&y=${lat}&radius=${radius}`,
       { headers: { Authorization: `KakaoAK ${KEY}` }, signal: ctrl.signal }
     );
     clearTimeout(timer);

@@ -1091,20 +1091,30 @@ function setFoodSort(sortType, prefix) {
 function applyFoodFilter(prefix, sortType) {
   const el = document.getElementById(`${prefix}food-list`);
   if (!el) return;
+  const beforeOrder = foodRaw.map(r => `${r.name}(${r.distance}km)`);
   let items = [...foodRaw];
   if (sortType === 'dist') {
     items.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   }
   // sortType === 'rating'(추천순)이면 정렬하지 않고 카카오가 반환한 원래 순서(정확도순) 유지
+  const afterOrder = items.map(r => `${r.name}(${r.distance}km)`);
+  console.log(`[food sort] type=${sortType} prefix="${prefix}"`);
+  console.log('  정렬 전(foodRaw 원본):', beforeOrder);
+  console.log('  정렬 후(렌더링될 순서):', afterOrder);
   el.innerHTML = items.map((r, i) => renderEnrichedCard(r, i)).join('') + '<div class="food-note">카카오 로컬 · 실시간</div>';
+  console.log('  DOM 반영 후 카드 이름:', Array.from(el.querySelectorAll('.food-card a[style*="underline"]')).map(a => a.textContent));
 }
 
 function renderEnrichedCard(r, idx) {
   const rank = idx + 1;
 
+  // 평점은 카카오 로컬 API에 없는 값이라 항상 비어있다 — 빈 줄(마진만 차지)이 남지 않도록
+  // span이 아니라 줄 전체(래퍼 div 포함)를 조건부로 생성한다.
   const ratingHtml = r.rating
-    ? `<span style="font-size:12px;color:#f59e0b;font-weight:600;">⭐ ${r.rating}</span>
-       ${r.reviewCount ? `<span style="font-size:11px;color:#9ca3af;"> (리뷰 ${r.reviewCount.toLocaleString()}개)</span>` : ''}`
+    ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+         <span style="font-size:12px;color:#f59e0b;font-weight:600;">⭐ ${r.rating}</span>
+         ${r.reviewCount ? `<span style="font-size:11px;color:#9ca3af;"> (리뷰 ${r.reviewCount.toLocaleString()}개)</span>` : ''}
+       </div>`
     : '';
 
   const phoneHtml = r.phone
@@ -1153,7 +1163,7 @@ function renderEnrichedCard(r, idx) {
           <a href="${naverSearchUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
              style="color:#15803d;text-decoration:underline;text-underline-offset:2px;">${r.name}</a>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">${ratingHtml}</div>
+        ${ratingHtml}
         ${r.address ? `<div style="font-size:11px;color:#9ca3af;margin-bottom:4px;">📍 ${r.address}</div>` : ''}
         ${phoneHtml ? `<div style="margin-bottom:6px;">${phoneHtml}</div>` : ''}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">${kakaoBtn}${tmapBtn}${naverBtn}</div>
@@ -1183,7 +1193,9 @@ async function loadFood(containerId, m) {
     return;
   }
 
+  console.log('[food raw] 카카오 원본 documents[0].distance:', places[0]?.distance, typeof places[0]?.distance);
   foodRaw = places.slice(0, 5).map(toFoodItem);
+  console.log('[food raw] foodRaw[0].distance(변환후, km):', foodRaw[0]?.distance, typeof foodRaw[0]?.distance);
 
   addFoodMarkers(foodRaw);
   showRadiusCircle(m);
