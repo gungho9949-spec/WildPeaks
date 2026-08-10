@@ -1556,6 +1556,12 @@ function locateMe() {
   });
 })();
 
+// 개발용: 콘솔에서 showOnboarding() 호출하면 재방문 여부와 상관없이 온보딩 팝업을 강제로 다시 띄운다.
+function showOnboarding() {
+  localStorage.removeItem('wildpeaks_onboarded');
+  document.getElementById('onboard-overlay').classList.add('open');
+}
+
 // ── 초기 상태: 모바일 웰컴 오버레이 노출 + 즐겨찾기/TOP5 로드 ──────
 setMobileWelcomeVisible(true);
 renderFavoritesSection();
