@@ -66,7 +66,7 @@ header {
 .search-empty { padding: 14px; text-align: center; font-size: 13px; color: #9ca3af; }
 
 /* 메인 */
-.main { display: flex; flex: 1; overflow: hidden; }
+.main { display: flex; flex: 1; overflow: hidden; position: relative; }
 
 /* 사이드바 */
 #sidebar {
@@ -259,6 +259,9 @@ header {
 }
 .sun-chip-sep { color: #d1d5db; }
 
+.skeleton-pulse { animation: skeletonPulse 1.2s ease-in-out infinite; }
+@keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+
 /* 온보딩 팝업 */
 #onboard-overlay {
   display: none; position: fixed; inset: 0; z-index: 99999;
@@ -281,7 +284,18 @@ header {
   .logo-sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .count-badge { display: none; }
   .locate-btn { position: fixed !important; bottom: 24px !important; right: 16px !important; z-index: 1100 !important; }
+  /* #welcome(즐겨찾기/TOP5 포함)만 모바일에서 지도 위 오버레이로 노출한다.
+     position:absolute라 .main/.map-wrap/#map의 실제 박스 크기에는 영향 없음
+     (모바일 지도 초기 범위 로직이 #map 크기에 의존하므로 이 점이 중요함). */
   #sidebar { display: none; }
+  #sidebar.mobile-welcome-open {
+    display: block;
+    position: absolute; inset: 0;
+    width: 100%; min-width: 0;
+    z-index: 500;
+    border-right: none; box-shadow: none;
+  }
+  #sidebar.mobile-welcome-open #detail { display: none !important; }
   #map { width: 100%; }
   #sheet {
     position: fixed; bottom: 0; left: 0; right: 0;
@@ -360,6 +374,16 @@ header {
         <span class="chip">🍽️ 맛집 Top3</span>
         <span class="chip">🌬️ Windy</span>
       </div>
+
+      <div id="fav-section" style="display:none;width:100%;margin-top:18px;">
+        <div class="section-label" style="text-align:left;margin-top:0;">❤️ 즐겨찾기</div>
+        <div id="fav-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+
+      <div id="top5-section" style="width:100%;margin-top:18px;">
+        <div class="section-label" style="text-align:left;margin-top:0;">🏆 오늘 등산하기 좋은 TOP5</div>
+        <div id="top5-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
     </div>
 
     <div id="detail">
@@ -371,7 +395,10 @@ header {
             <div class="d-region" id="d-region"></div>
             <div class="d-rating" id="d-rating"></div>
           </div>
-          <div class="d-temp" id="d-temp"></div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button id="fav-btn" onclick="toggleFavorite()" style="background:none;border:none;font-size:22px;cursor:pointer;line-height:1;padding:2px;color:#9ca3af;" title="즐겨찾기">♡</button>
+            <div class="d-temp" id="d-temp"></div>
+          </div>
         </div>
         <div class="d-tags" id="d-tags"></div>
       </div>
@@ -448,7 +475,10 @@ header {
         <div class="d-name" id="s-name"></div>
         <div class="d-region" id="s-region"></div>
       </div>
-      <div class="d-temp" id="s-temp"></div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="s-fav-btn" onclick="toggleFavorite()" style="background:none;border:none;font-size:22px;cursor:pointer;line-height:1;padding:2px;color:#9ca3af;" title="즐겨찾기">♡</button>
+        <div class="d-temp" id="s-temp"></div>
+      </div>
     </div>
     <div class="d-tags" id="s-tags"></div>
   </div>
@@ -1247,11 +1277,162 @@ async function loadFood(containerId, m) {
   applyFoodFilter(prefix, 'rating');
 }
 
+// ── 모바일: #welcome(즐겨찾기·TOP5 포함)을 지도 위 오버레이로 표시/숨김 ──
+// #map 실제 크기에는 영향 없음(position:absolute) — 모바일 지도 초기 범위 로직과 무관하게 동작.
+function setMobileWelcomeVisible(visible) {
+  if (window.innerWidth >= 768) return;
+  document.getElementById('sidebar').classList.toggle('mobile-welcome-open', visible);
+}
+
+// ── 즐겨찾기 (localStorage) ──────────────────────────────────────
+const FAVORITES_KEY = 'wildpeaks_favorites';
+
+function getFavorites() {
+  try { return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); } catch { return []; }
+}
+function saveFavorites(favs) { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favs)); }
+function isFavorite(id) { return getFavorites().includes(id); }
+
+function toggleFavorite() {
+  if (!activeMountain) return;
+  let favs = getFavorites();
+  const id = activeMountain.id;
+  favs = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id];
+  saveFavorites(favs);
+  updateFavButtons();
+  renderFavoritesSection();
+}
+
+function updateFavButtons() {
+  const fav = !!(activeMountain && isFavorite(activeMountain.id));
+  [document.getElementById('fav-btn'), document.getElementById('s-fav-btn')].forEach(btn => {
+    if (!btn) return;
+    btn.textContent = fav ? '♥' : '♡';
+    btn.style.color = fav ? '#ef4444' : '#9ca3af';
+  });
+}
+
+function selectFromList(id) {
+  const m = MOUNTAINS.find(x => x.id === id);
+  if (!m || !m.marker) return;
+  select(m, m.marker);
+}
+
+function removeFavorite(id) {
+  saveFavorites(getFavorites().filter(x => x !== id));
+  renderFavoritesSection();
+  if (activeMountain && activeMountain.id === id) updateFavButtons();
+}
+
+function renderFavoritesSection() {
+  const section = document.getElementById('fav-section');
+  const list = document.getElementById('fav-list');
+  if (!section || !list) return;
+  const items = getFavorites().map(id => MOUNTAINS.find(m => m.id === id)).filter(Boolean);
+  if (!items.length) { section.style.display = 'none'; list.innerHTML = ''; return; }
+  section.style.display = 'block';
+  list.innerHTML = items.map(m => `
+    <div onclick="selectFromList('${m.id}')" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer;text-align:left;">
+      <div style="min-width:0;">
+        <div style="font-size:13px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div>
+        <div style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.region}</div>
+      </div>
+      <button onclick="event.stopPropagation();removeFavorite('${m.id}')" style="background:none;border:none;font-size:18px;color:#ef4444;cursor:pointer;flex-shrink:0;" title="즐겨찾기 해제">♥</button>
+    </div>`).join('');
+}
+
+// ── 오늘 등산하기 좋은 TOP5 ───────────────────────────────────────
+const TOP5_CACHE_KEY = 'wildpeaks_top5';
+const TOP5_CACHE_TTL_MS = 60 * 60 * 1000; // 1시간
+const TOP5_SAMPLE_SIZE = 40;
+const TOP5_BATCH_SIZE = 5;
+const TOP5_RANK_BG = ['#f59e0b', '#9ca3af', '#b45309', '#e5e7eb', '#e5e7eb'];
+const TOP5_RANK_FG = ['#fff', '#fff', '#fff', '#6b7280', '#6b7280'];
+
+function getTop5Cache() {
+  try {
+    const raw = sessionStorage.getItem(TOP5_CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data.ts || Date.now() - data.ts > TOP5_CACHE_TTL_MS) return null;
+    return data.items;
+  } catch { return null; }
+}
+function setTop5Cache(items) {
+  try { sessionStorage.setItem(TOP5_CACHE_KEY, JSON.stringify({ ts: Date.now(), items })); } catch { /* 용량 초과 등은 무시 */ }
+}
+
+function pickRandomSample(arr, n) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
+
+function renderTop5Skeleton() {
+  const list = document.getElementById('top5-list');
+  if (!list) return;
+  list.innerHTML = Array.from({ length: 5 }).map(() => `
+    <div class="skeleton-pulse" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#f3f4f6;border-radius:10px;">
+      <div style="width:28px;height:28px;border-radius:50%;background:#e5e7eb;flex-shrink:0;"></div>
+      <div style="flex:1;height:28px;background:#e5e7eb;border-radius:6px;"></div>
+    </div>`).join('');
+}
+
+function renderTop5List(items) {
+  const list = document.getElementById('top5-list');
+  if (!list) return;
+  if (!items.length) { list.innerHTML = '<p class="food-loading">날씨 정보를 가져오지 못했습니다</p>'; return; }
+  list.innerHTML = items.map((item, i) => `
+    <div onclick="selectFromList('${item.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer;text-align:left;">
+      <div style="width:28px;height:28px;border-radius:50%;background:${TOP5_RANK_BG[i]};color:${TOP5_RANK_FG[i]};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;">${i + 1}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:13px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</div>
+        <div style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.region}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:700;color:#15803d;">${item.score}점</div>
+        <div style="font-size:11px;color:#6b7280;">${item.icon} ${item.temp}°C</div>
+      </div>
+    </div>`).join('');
+}
+
+async function loadTop5() {
+  const cached = getTop5Cache();
+  if (cached) { renderTop5List(cached); return; }
+
+  renderTop5Skeleton();
+
+  const tier1 = MOUNTAINS.filter(m => m.tier === 1);
+  const sample = pickRandomSample(tier1, Math.min(TOP5_SAMPLE_SIZE, tier1.length));
+
+  const scored = [];
+  for (let i = 0; i < sample.length; i += TOP5_BATCH_SIZE) {
+    const batch = sample.slice(i, i + TOP5_BATCH_SIZE);
+    const results = await Promise.all(batch.map(async m => {
+      const weather = await fetchWeather(m);
+      if (weather.fallback) return null;
+      const idx = calcHikeIndex(weather, m);
+      return { id: m.id, name: m.name, region: m.region, score: idx.score, icon: weather.icon, temp: weather.temp };
+    }));
+    results.forEach(r => { if (r) scored.push(r); });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  const top5 = scored.slice(0, 5);
+
+  setTop5Cache(top5);
+  renderTop5List(top5);
+}
+
 async function select(m, marker) {
   if (activeMarker) activeMarker.setImage(normalImg);
   activeMarker = marker;
   marker.setImage(activeImg);
   activeMountain = m;
+  setMobileWelcomeVisible(false);
   map.setCenter(new kakao.maps.LatLng(m.lat, m.lng));
   map.setLevel(7);
   const isMobile = window.innerWidth < 768;
@@ -1297,6 +1478,7 @@ function fillDetailBasic(m) {
   document.getElementById('d-rating').textContent = m.rating ? '★'.repeat(Math.round(m.rating)) + '  ' + m.rating.toFixed(1) : '';
   document.getElementById('d-tags').innerHTML = (m.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
   document.getElementById('hike-index-card').innerHTML = '<div class="hike-index" style="padding:14px;color:#6b7280;font-size:13px;">⏳ 날씨 불러오는 중...</div>';
+  updateFavButtons();
   tab('weather');
 }
 
@@ -1305,6 +1487,7 @@ function fillSheetBasic(m) {
   document.getElementById('s-region').textContent = m.region;
   document.getElementById('s-tags').innerHTML = (m.tags || []).map(t => `<span class="tag">${t}</span>`).join('');
   document.getElementById('s-hike-index-card').innerHTML = '<div class="hike-index" style="padding:14px;color:#6b7280;font-size:13px;">⏳ 날씨 불러오는 중...</div>';
+  updateFavButtons();
   stab('weather');
 }
 
@@ -1323,10 +1506,12 @@ function stab(name) {
 
 function closeSheet() {
   document.getElementById('sheet').classList.remove('open');
+  setMobileWelcomeVisible(true);
 }
 
 function goHome() {
   if (activeMarker) { activeMarker.setImage(normalImg); activeMarker = null; }
+  activeMountain = null;
   if (!fitMapMobile()) {
     map.setCenter(new kakao.maps.LatLng(36.2, 127.8));
     map.setLevel(13);
@@ -1334,6 +1519,7 @@ function goHome() {
   document.getElementById('welcome').style.display = 'flex';
   document.getElementById('detail').style.display = 'none';
   document.getElementById('sheet').classList.remove('open');
+  setMobileWelcomeVisible(true);
 }
 
 function locateMe() {
@@ -1369,6 +1555,11 @@ function locateMe() {
     if (e.key === 'Escape' && overlay.classList.contains('open')) closeOnboard();
   });
 })();
+
+// ── 초기 상태: 모바일 웰컴 오버레이 노출 + 즐겨찾기/TOP5 로드 ──────
+setMobileWelcomeVisible(true);
+renderFavoritesSection();
+loadTop5();
 </script>
 </body>
 </html>
