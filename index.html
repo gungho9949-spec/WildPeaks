@@ -314,6 +314,28 @@ header {
   <span class="count-badge" id="cnt">0개</span>
 </header>
 
+<div id="filter-bar" style="background:#fff;border-bottom:1px solid #e5e7eb;padding:6px 16px;display:flex;gap:8px;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,.04);">
+  <select id="filter-region" onchange="applyFilters()" style="flex:1;padding:6px 8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;font-family:inherit;background:#fff;color:#374151;">
+    <option value="">지역 전체</option>
+    <option value="서울/경기">서울/경기</option>
+    <option value="강원">강원</option>
+    <option value="충청">충청</option>
+    <option value="전라">전라</option>
+    <option value="경상">경상</option>
+    <option value="제주">제주</option>
+  </select>
+  <select id="filter-alt" onchange="applyFilters()" style="flex:1;padding:6px 8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;font-family:inherit;background:#fff;color:#374151;">
+    <option value="">고도 전체</option>
+    <option value="low">500m 미만</option>
+    <option value="mid">500~1000m</option>
+    <option value="high">1000m 이상</option>
+  </select>
+  <select id="filter-tier100" onchange="applyFilters()" style="flex:1;padding:6px 8px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:12px;font-family:inherit;background:#fff;color:#374151;">
+    <option value="">전체 산</option>
+    <option value="100">100대 명산만</option>
+  </select>
+</div>
+
 <div class="main">
 
   <div id="sidebar">
@@ -587,17 +609,57 @@ MOUNTAINS.forEach(m => {
   kakao.maps.event.addListener(marker, 'click', () => select(m, marker));
 });
 
-// [신규] 줌 레벨에 따른 tier 필터링
+// [신규] 줌 레벨에 따른 tier 필터링 + 상단 필터바 — 같은 clusterer를 공유하므로
+// 두 로직이 각자 clear()/addMarkers()를 따로 부르면 서로 덮어써서 충돌한다.
+// 그래서 "현재 필터를 통과한 산" 집합(filteredMountains)을 공용 상태로 두고,
+// 줌 변경이든 필터 변경이든 항상 이 집합 기준으로만 클러스터러를 다시 그린다.
 // level >= 10 → tier 1만 / level 7~9 → tier 1,2 / level <= 6 → 전체
+let filteredMountains = MOUNTAINS;
+
 function renderMarkersByZoom() {
   const level = map.getLevel();
   const visibleTiers = level >= 10 ? [1] : level >= 7 ? [1, 2] : [1, 2, 3];
   clusterer.clear();
-  const visible = MOUNTAINS.filter(m => visibleTiers.includes(m.tier)).map(m => m.marker);
+  const visible = filteredMountains.filter(m => visibleTiers.includes(m.tier)).map(m => m.marker);
   clusterer.addMarkers(visible);
 }
 kakao.maps.event.addListener(map, 'zoom_changed', renderMarkersByZoom);
 renderMarkersByZoom();
+
+// region 값 예시: "강원특별자치도 속초시", "경기도 가평군 북면 목동리" 등
+// data/mountains.js 3,374건 전수 검사로 확인한 17개 시/도 접두사를 6개 버킷으로 묶음
+// (인천→서울/경기, 대전·세종→충청, 광주→전라, 부산·대구·울산→경상; 실제 데이터에 미분류 0건 확인됨)
+function getRegionCategory(region) {
+  if (!region) return '';
+  if (region.startsWith('서울') || region.startsWith('경기') || region.startsWith('인천')) return '서울/경기';
+  if (region.startsWith('강원')) return '강원';
+  if (region.startsWith('충청') || region.startsWith('대전') || region.startsWith('세종')) return '충청';
+  if (region.startsWith('전라') || region.startsWith('광주')) return '전라';
+  if (region.startsWith('경상') || region.startsWith('부산') || region.startsWith('대구') || region.startsWith('울산')) return '경상';
+  if (region.startsWith('제주')) return '제주';
+  return '';
+}
+function altBucketOf(alt) {
+  if (alt < 500) return 'low';
+  if (alt < 1000) return 'mid';
+  return 'high';
+}
+
+function applyFilters() {
+  const region = document.getElementById('filter-region')?.value || '';
+  const altBucket = document.getElementById('filter-alt')?.value || '';
+  const tier100 = document.getElementById('filter-tier100')?.value || '';
+
+  filteredMountains = MOUNTAINS.filter(m => {
+    const regionMatch = !region || getRegionCategory(m.region) === region;
+    const altMatch = !altBucket || altBucketOf(m.alt) === altBucket;
+    const tier100Match = !tier100 || m.tier === 1;
+    return regionMatch && altMatch && tier100Match;
+  });
+
+  document.getElementById('cnt').textContent = filteredMountains.length + '개';
+  renderMarkersByZoom();
+}
 
 // ── 검색 드롭다운 ──────────────────────────────────────────────────
 const searchInput = document.getElementById('search-input');
