@@ -555,6 +555,7 @@ header {
 </div>
 
 <script src="data/mountains.js"></script>
+<script src="data/restaurant-ratings.js"></script>
 <script>
 // [2단계] data/mountains.js(scripts/build-mountains.js, data.go.kr mntInfoOpenAPI2 기반)에서
 // 전국 3,374개 산 전체를 불러온다. 이 API는 등산로 정보를 안 줘서, 1단계에서
@@ -1065,8 +1066,9 @@ function retryFood(isMobile) {
 }
 
 // 카카오 로컬 API 원본 문서 -> 카드 렌더링에 쓰는 필드로 매핑.
-// rating/reviewCount는 카카오 로컬 API가 안 주는 값이라 항상 undefined로 남는다
-// (renderEnrichedCard가 이미 조건부 처리라 별점 줄이 그냥 안 뜬다).
+// rating/reviewCount는 카카오 로컬 API가 안 주는 값이라 여기선 항상 undefined —
+// tier1 산은 attachRating()이 data/restaurant-ratings.js에서 채워준다
+// (그 외 산은 배치 대상이 아니라서 여전히 비어있고, 별점 줄은 조건부라 안 뜬다).
 function toFoodItem(p) {
   return {
     name: p.place_name,
@@ -1077,6 +1079,24 @@ function toFoodItem(p) {
     distance: p.distance != null ? parseInt(p.distance, 10) / 1000 : null, // km
     kakaoUrl: p.place_url,
   };
+}
+
+// scripts/build-restaurant-ratings.js의 normalizeName()과 반드시 동일하게 유지할 것
+// (여기서 계산한 키가 data/restaurant-ratings.js의 키와 안 맞으면 매칭이 전부 실패한다)
+function normalizeRestaurantName(name) {
+  return (name || '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, '')
+    .replace(/(본점|직영점|본가|지점|점)$/g, '')
+    .toLowerCase();
+}
+
+function attachRating(mountainName, item) {
+  if (typeof RESTAURANT_RATINGS === 'undefined') return item;
+  const key = `${mountainName}::${normalizeRestaurantName(item.name)}`;
+  const rated = RESTAURANT_RATINGS[key];
+  if (rated) { item.rating = rated.rating; item.reviewCount = rated.reviewCount; }
+  return item;
 }
 
 // 정렬 전 원본(카카오 정확도순) 보관 — "추천순" 선택 시 이 순서를 그대로 쓴다
@@ -1194,7 +1214,7 @@ async function loadFood(containerId, m) {
   }
 
   console.log('[food raw] 카카오 원본 documents[0].distance:', places[0]?.distance, typeof places[0]?.distance);
-  foodRaw = places.slice(0, 5).map(toFoodItem);
+  foodRaw = places.slice(0, 5).map(toFoodItem).map(item => attachRating(m.name, item));
   console.log('[food raw] foodRaw[0].distance(변환후, km):', foodRaw[0]?.distance, typeof foodRaw[0]?.distance);
 
   addFoodMarkers(foodRaw);
