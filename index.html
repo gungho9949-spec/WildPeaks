@@ -279,8 +279,8 @@ header {
 /* 모바일 접이식 패널 (전역: 데스크탑에서 절대 노출 안 됨) */
 #mobile-panel {
   display: none;
-  position: absolute; top: 0; left: 0; right: 0;
-  z-index: 500;
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 5000;
   background: #fff;
   border-radius: 0 0 14px 14px;
   box-shadow: 0 4px 16px rgba(0,0,0,.15);
@@ -1401,11 +1401,18 @@ async function loadFood(containerId, m) {
 }
 
 // ── 모바일: 접이식 패널 표시/숨김 ──────────────────────────────────
+function _updateMobilePanelTop() {
+  const main = document.querySelector('.main');
+  const panel = document.getElementById('mobile-panel');
+  if (main && panel) panel.style.top = main.getBoundingClientRect().top + 'px';
+}
+
 function setMobileWelcomeVisible(visible) {
   if (window.innerWidth >= 768) return;
   const panel = document.getElementById('mobile-panel');
   if (!panel) return;
   if (visible) {
+    _updateMobilePanelTop();
     panel.classList.add('visible');
     panel.classList.remove('expanded'); // 항상 접힌 상태로 재노출
   } else {
