@@ -586,6 +586,7 @@ header {
 
 <script src="data/mountains.js"></script>
 <script src="data/restaurant-ratings.js"></script>
+<script src="data/trails.js"></script>
 <script>
 // [2단계] data/mountains.js(scripts/build-mountains.js, data.go.kr mntInfoOpenAPI2 기반)에서
 // 전국 3,374개 산 전체를 불러온다. 이 API는 등산로 정보를 안 줘서, 1단계에서
@@ -1007,15 +1008,81 @@ function updateKnpsLink(prefix, m) {
 
 // ── 등산로 탭 (food-card CSS 재사용, 클래스명만 trail-card) ────────
 const LEVEL_COLOR = { '초급':'#22c55e', '초중급':'#22c55e', '중급':'#ca8a04', '고급':'#dc2626' };
+const DIFF_COLOR = { '매우용이':'#22c55e', '용이':'#22c55e', '보통':'#ca8a04', '어려움':'#ea580c', '매우어려움':'#dc2626' };
+
+// mountains.js 산 이름 → data/trails.js 공원 키 매핑 (17개 국립공원 주봉)
+const MOUNTAIN_TO_TRAIL_PARK = {
+  '지리산_천왕봉':'지리산', '계룡산_천황봉':'계룡산', '설악산_대청봉':'설악산',
+  '속리산_천황봉':'속리산', '내장산':'내장산', '가야산(성주군)':'가야산',
+  '덕유산_향적봉':'덕유산', '오대산_노인봉':'오대산', '주왕산(청송군)':'주왕산',
+  '치악산_비로봉':'치악산', '월악산_영봉':'월악산', '북한산_백운대':'북한산',
+  '소백산_비로봉':'소백산', '월출산_천황봉':'월출산', '한라산':'한라산',
+  '무등산_천왕봉':'무등산', '변산':'변산',
+};
+
+let trailPolylines = [];
+let _currentTrailCourses = [];
+
+function clearTrailLines() {
+  trailPolylines.forEach(p => p.setMap(null));
+  trailPolylines = [];
+}
+
+function showTrailOnMap(idx) {
+  const t = _currentTrailCourses[idx];
+  if (!t || !t.coords || !t.coords.length) return;
+  clearTrailLines();
+  const color = DIFF_COLOR[t.difficulty] || '#6b7280';
+  const path = t.coords.map(([lng, lat]) => new kakao.maps.LatLng(lat, lng));
+  const polyline = new kakao.maps.Polyline({
+    path, strokeWeight: 4, strokeColor: color, strokeOpacity: 0.85, strokeStyle: 'solid',
+  });
+  polyline.setMap(map);
+  trailPolylines.push(polyline);
+  const bounds = new kakao.maps.LatLngBounds();
+  path.forEach(p => bounds.extend(p));
+  const isMobile = window.innerWidth < 768;
+  map.setBounds(bounds, 60, 60, isMobile ? 320 : 60, 60);
+}
 
 function renderTrails(containerId, m) {
   const el = document.getElementById(containerId);
   if (!el) return;
+
+  // 국립공원 탐방로 실데이터 우선
+  const parkKey = MOUNTAIN_TO_TRAIL_PARK[m.name];
+  const parkCourses = parkKey && (typeof TRAILS !== 'undefined') && TRAILS[parkKey];
+  if (parkCourses && parkCourses.length) {
+    _currentTrailCourses = parkCourses;
+    el.innerHTML = parkCourses.map((t, i) => {
+      const color = DIFF_COLOR[t.difficulty] || '#6b7280';
+      const dur = t.durationMin ? t.durationMin + '분' : '–';
+      return `
+      <div class="trail-card">
+        <div class="food-top">
+          <div class="rank">${i + 1}</div>
+          <div class="food-info">
+            <div class="trail-name">${t.name || '(이름 없음)'}</div>
+            <div class="trail-meta">소요 ${dur}</div>
+          </div>
+          <div class="trail-level" style="color:${color}">${t.difficulty}</div>
+        </div>
+        <div class="badges"><span class="badge" style="background:#f9fafb;color:${color};border-color:${color}55;">${t.difficulty}</span></div>
+        <div class="food-btns">
+          <button class="kakao-dir-btn" onclick="showTrailOnMap(${i})">🗺️ 지도에서 보기</button>
+        </div>
+      </div>`;
+    }).join('') + '<div class="food-note">국립공원공단 탐방로 공간데이터 (2017) 기반</div>';
+    return;
+  }
+
+  // TIER1_TRAILS fallback (국립공원 외 산)
   const trails = m.trails || [];
   if (!trails.length) {
     el.innerHTML = '<p class="food-loading">등산로 정보가 없습니다</p>';
     return;
   }
+  _currentTrailCourses = [];
   el.innerHTML = trails.map((t, i) => {
     const color = LEVEL_COLOR[t.level] || '#6b7280';
     const dirUrl = `https://map.kakao.com/link/to/${encodeURIComponent(m.name + ' ' + t.name)},${m.lat},${m.lng}`;
@@ -1457,6 +1524,7 @@ async function select(m, marker) {
   activeMarker = marker;
   marker.setImage(activeImg);
   activeMountain = m;
+  clearTrailLines();
   setMobileWelcomeVisible(false);
   map.setCenter(new kakao.maps.LatLng(m.lat, m.lng));
   map.setLevel(7);
