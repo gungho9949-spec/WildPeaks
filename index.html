@@ -674,12 +674,12 @@ var map = new kakao.maps.Map(container, options);
 // 울릉도·독도는 초기 화면엔 안 보이지만 사용자가 줌아웃하면 언제든 볼 수 있어 허용.
 // 데스크톱은 원래부터 이 로직을 타지 않고 위 options의 고정 center/level(36.2, 127.8 / 13)을
 // 그대로 쓰므로 변경 없음.
-const MOBILE_NE_LAT_LIMIT = 38.2; // 평양(39.02) 확실히 제외, 설악산(38.08)은 포함되게
+const MOBILE_NE_LAT_LIMIT = 38.5; // 평양(39.02) 확실히 제외, 설악산(38.08) 포함
 
 function fitMapMobile() {
   if (window.innerWidth >= 768) return false;
-  map.setCenter(new kakao.maps.LatLng(36.0, 127.7));
-  map.setLevel(13);
+  map.setCenter(new kakao.maps.LatLng(37.0, 127.7));
+  map.setLevel(12);
 
   const neLat = map.getBounds().getNorthEast().getLat();
   if (neLat > MOBILE_NE_LAT_LIMIT) {
