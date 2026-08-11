@@ -678,8 +678,8 @@ const MOBILE_NE_LAT_LIMIT = 38.5; // 평양(39.02) 확실히 제외, 설악산(3
 
 function fitMapMobile() {
   if (window.innerWidth >= 768) return false;
-  map.setCenter(new kakao.maps.LatLng(37.0, 127.7));
-  map.setLevel(12);
+  map.setCenter(new kakao.maps.LatLng(36.5, 127.7));
+  map.setLevel(13);
 
   const neLat = map.getBounds().getNorthEast().getLat();
   if (neLat > MOBILE_NE_LAT_LIMIT) {
