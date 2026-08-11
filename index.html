@@ -1598,11 +1598,17 @@ function stab(name) {
 }
 
 function closeSheet() {
+  clearTrailLines();
   document.getElementById('sheet').classList.remove('open');
   setMobileWelcomeVisible(true);
+  if (activeMountain) {
+    map.setCenter(new kakao.maps.LatLng(activeMountain.lat, activeMountain.lng));
+    map.setLevel(11);
+  }
 }
 
 function goHome() {
+  clearTrailLines();
   if (activeMarker) { activeMarker.setImage(normalImg); activeMarker = null; }
   activeMountain = null;
   if (!fitMapMobile()) {
