@@ -276,6 +276,16 @@ header {
 }
 
 /* 모바일 */
+/* 모바일 접이식 패널 (전역: 데스크탑에서 절대 노출 안 됨) */
+#mobile-panel {
+  display: none;
+  position: absolute; top: 0; left: 0; right: 0;
+  z-index: 500;
+  background: #fff;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15);
+  overflow: hidden;
+}
 @media (max-width: 767px) {
   header { padding: 0 12px; gap: 6px; }
   .logo-wrap { min-width: 0; flex-shrink: 1; }
@@ -284,18 +294,23 @@ header {
   .logo-sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .count-badge { display: none; }
   .locate-btn { position: fixed !important; bottom: 24px !important; right: 16px !important; z-index: 1100 !important; }
-  /* #welcome(즐겨찾기/TOP5 포함)만 모바일에서 지도 위 오버레이로 노출한다.
-     position:absolute라 .main/.map-wrap/#map의 실제 박스 크기에는 영향 없음
-     (모바일 지도 초기 범위 로직이 #map 크기에 의존하므로 이 점이 중요함). */
   #sidebar { display: none; }
-  #sidebar.mobile-welcome-open {
-    display: block;
-    position: absolute; inset: 0;
-    width: 100%; min-width: 0;
-    z-index: 500;
-    border-right: none; box-shadow: none;
+  /* 접이식 TOP5/즐겨찾기 패널 — 지도 위에 뜨고 최대 55vh까지만 펼쳐짐 */
+  #mobile-panel.visible { display: block; }
+  #mobile-panel-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; cursor: pointer; user-select: none; -webkit-user-select: none;
+    border-bottom: 1px solid transparent; transition: border-color .2s;
   }
-  #sidebar.mobile-welcome-open #detail { display: none !important; }
+  #mobile-panel.expanded #mobile-panel-bar { border-bottom-color: #e5e7eb; }
+  #mobile-panel-title { font-size: 13px; font-weight: 700; color: #1a1a1a; }
+  #mobile-panel-chevron { font-size: 10px; color: #9ca3af; transition: transform .25s ease; }
+  #mobile-panel.expanded #mobile-panel-chevron { transform: rotate(180deg); }
+  #mobile-panel-body {
+    display: none; flex-direction: column; gap: 8px;
+    overflow-y: auto; max-height: calc(55vh - 46px); padding: 10px 12px 14px;
+  }
+  #mobile-panel.expanded #mobile-panel-body { display: flex; }
   #map { width: 100%; }
   #sheet {
     position: fixed; bottom: 0; left: 0; right: 0;
@@ -363,6 +378,22 @@ header {
 </div>
 
 <div class="main">
+
+  <!-- 모바일 전용: 지도 위 접이식 TOP5/즐겨찾기 패널 -->
+  <div id="mobile-panel">
+    <div id="mobile-panel-bar" onclick="toggleMobilePanel()">
+      <span id="mobile-panel-title">🏆 오늘 등산하기 좋은 TOP5</span>
+      <span id="mobile-panel-chevron">▼</span>
+    </div>
+    <div id="mobile-panel-body">
+      <div id="m-fav-section" style="display:none;">
+        <div style="font-size:11px;font-weight:700;color:#6b7280;letter-spacing:.3px;margin-bottom:6px;">❤️ 즐겨찾기</div>
+        <div id="m-fav-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
+      </div>
+      <div id="m-top5-label" style="font-size:11px;font-weight:700;color:#6b7280;letter-spacing:.3px;margin-bottom:4px;display:none;">🏆 TOP5</div>
+      <div id="m-top5-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
 
   <div id="sidebar">
     <div id="welcome">
@@ -1369,11 +1400,21 @@ async function loadFood(containerId, m) {
   applyFoodFilter(prefix, 'rating');
 }
 
-// ── 모바일: #welcome(즐겨찾기·TOP5 포함)을 지도 위 오버레이로 표시/숨김 ──
-// #map 실제 크기에는 영향 없음(position:absolute) — 모바일 지도 초기 범위 로직과 무관하게 동작.
+// ── 모바일: 접이식 패널 표시/숨김 ──────────────────────────────────
 function setMobileWelcomeVisible(visible) {
   if (window.innerWidth >= 768) return;
-  document.getElementById('sidebar').classList.toggle('mobile-welcome-open', visible);
+  const panel = document.getElementById('mobile-panel');
+  if (!panel) return;
+  if (visible) {
+    panel.classList.add('visible');
+    panel.classList.remove('expanded'); // 항상 접힌 상태로 재노출
+  } else {
+    panel.classList.remove('visible', 'expanded');
+  }
+}
+
+function toggleMobilePanel() {
+  document.getElementById('mobile-panel')?.classList.toggle('expanded');
 }
 
 // ── 즐겨찾기 (localStorage) ──────────────────────────────────────
@@ -1417,13 +1458,8 @@ function removeFavorite(id) {
 }
 
 function renderFavoritesSection() {
-  const section = document.getElementById('fav-section');
-  const list = document.getElementById('fav-list');
-  if (!section || !list) return;
   const items = getFavorites().map(id => MOUNTAINS.find(m => m.id === id)).filter(Boolean);
-  if (!items.length) { section.style.display = 'none'; list.innerHTML = ''; return; }
-  section.style.display = 'block';
-  list.innerHTML = items.map(m => `
+  const favHtml = items.map(m => `
     <div onclick="selectFromList('${m.id}')" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer;text-align:left;">
       <div style="min-width:0;">
         <div style="font-size:13px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name}</div>
@@ -1431,6 +1467,25 @@ function renderFavoritesSection() {
       </div>
       <button onclick="event.stopPropagation();removeFavorite('${m.id}')" style="background:none;border:none;font-size:18px;color:#ef4444;cursor:pointer;flex-shrink:0;" title="즐겨찾기 해제">♥</button>
     </div>`).join('');
+
+  // 데스크탑 사이드바
+  const section = document.getElementById('fav-section');
+  const list = document.getElementById('fav-list');
+  if (section && list) {
+    section.style.display = items.length ? 'block' : 'none';
+    list.innerHTML = favHtml;
+  }
+
+  // 모바일 패널
+  const mSection = document.getElementById('m-fav-section');
+  const mList = document.getElementById('m-fav-list');
+  const mLabel = document.getElementById('m-top5-label');
+  if (mSection && mList) {
+    mSection.style.display = items.length ? 'block' : 'none';
+    mList.innerHTML = favHtml;
+  }
+  // 즐겨찾기가 있을 때만 TOP5 구분 레이블 표시
+  if (mLabel) mLabel.style.display = items.length ? 'block' : 'none';
 }
 
 // ── 오늘 등산하기 좋은 TOP5 ───────────────────────────────────────
@@ -1464,20 +1519,21 @@ function pickRandomSample(arr, n) {
 }
 
 function renderTop5Skeleton() {
-  const list = document.getElementById('top5-list');
-  if (!list) return;
-  list.innerHTML = Array.from({ length: 5 }).map(() => `
+  const html = Array.from({ length: 5 }).map(() => `
     <div class="skeleton-pulse" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#f3f4f6;border-radius:10px;">
       <div style="width:28px;height:28px;border-radius:50%;background:#e5e7eb;flex-shrink:0;"></div>
       <div style="flex:1;height:28px;background:#e5e7eb;border-radius:6px;"></div>
     </div>`).join('');
+  const list = document.getElementById('top5-list');
+  if (list) list.innerHTML = html;
+  const mList = document.getElementById('m-top5-list');
+  if (mList) mList.innerHTML = html;
 }
 
 function renderTop5List(items) {
-  const list = document.getElementById('top5-list');
-  if (!list) return;
-  if (!items.length) { list.innerHTML = '<p class="food-loading">날씨 정보를 가져오지 못했습니다</p>'; return; }
-  list.innerHTML = items.map((item, i) => `
+  const html = !items.length
+    ? '<p class="food-loading">날씨 정보를 가져오지 못했습니다</p>'
+    : items.map((item, i) => `
     <div onclick="selectFromList('${item.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer;text-align:left;">
       <div style="width:28px;height:28px;border-radius:50%;background:${TOP5_RANK_BG[i]};color:${TOP5_RANK_FG[i]};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;">${i + 1}</div>
       <div style="flex:1;min-width:0;">
@@ -1489,6 +1545,10 @@ function renderTop5List(items) {
         <div style="font-size:11px;color:#6b7280;">${item.icon} ${item.temp}°C</div>
       </div>
     </div>`).join('');
+  const list = document.getElementById('top5-list');
+  if (list) list.innerHTML = html;
+  const mList = document.getElementById('m-top5-list');
+  if (mList) mList.innerHTML = html;
 }
 
 async function loadTop5() {
