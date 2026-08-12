@@ -470,7 +470,7 @@ header {
           <button class="r-btn on" onclick="setRadarOverlay('rain','windy-iframe',this)">🌧️ 강수</button>
           <button class="r-btn" onclick="setRadarOverlay('temp','windy-iframe',this)">🌡️ 기온</button>
         </div>
-        <iframe id="windy-iframe" frameborder="0" style="width:100%;height:320px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+        <iframe id="windy-iframe" frameborder="0" style="width:100%;height:560px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
         <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:6px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
 
         <a id="cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;">🏞️ 국립공원 실시간영상 보기</a>
@@ -550,7 +550,7 @@ header {
       <button class="r-btn on" onclick="setRadarOverlay('rain','s-windy-iframe',this)">🌧️ 강수</button>
       <button class="r-btn" onclick="setRadarOverlay('temp','s-windy-iframe',this)">🌡️ 기온</button>
     </div>
-    <iframe id="s-windy-iframe" frameborder="0" style="width:100%;height:260px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
+    <iframe id="s-windy-iframe" frameborder="0" style="width:100%;height:500px;border-radius:8px;border:none;overflow:hidden;margin-bottom:6px;"></iframe>
     <p style="font-size:11px;color:#888;font-style:italic;margin-bottom:6px;">💡 파란색=비 예보 · 화살표=바람 방향 · 진할수록 강함</p>
 
     <a id="s-cctv-knps-link" href="https://www.knps.or.kr/portal/main/contents.do?menuNo=8000168" target="_blank" rel="noopener" class="naver-info-btn" style="display:none;width:100%;box-sizing:border-box;text-decoration:none;">🏞️ 국립공원 실시간영상 보기</a>
@@ -1005,7 +1005,7 @@ function fillWeather(prefix, weather) {
 let activeMountain = null;
 
 function windyUrl(lat, lng, overlay) {
-  return `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lng}&detailLat=${lat}&detailLon=${lng}&zoom=11&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=false&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
+  return `https://embed.windy.com/embed2.html?lat=${lat}&lon=${lng}&detailLat=${lat}&detailLon=${lng}&zoom=11&level=surface&overlay=${overlay}&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates&detail=true&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1`;
 }
 function fillRadar(iframeId, m) {
   const iframe = document.getElementById(iframeId);
