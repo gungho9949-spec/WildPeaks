@@ -1,12 +1,6 @@
 /**
  * tier1 명산(100대 명산, ~279개) 주변 맛집에 Google Places 평점을 배치로 보강하는 스크립트.
  *
- * ⚠️ 아직 실행하지 않았습니다. 실행 전 반드시 확인할 것:
- *   1. Google Places Text Search 무료 할당량/단가 — Google Cloud Console에서 직접 확인
- *      (rating/userRatingCount 필드는 무료 SKU가 아닐 수 있음)
- *   2. 예상 호출량: 카카오 279회 + Google Places 1,395회 = 총 1,674회
- *   3. 예상 소요시간: 순수 딜레이만 약 5.6분, 실제 네트워크 왕복 포함 시 체감 10~15분
- *
  * 실행 (실제로 돌릴 때):
  *   KAKAO_REST_KEY=키 GOOGLE_PLACES_KEY=키 node scripts/build-restaurant-ratings.js
  *
@@ -23,7 +17,8 @@ const path = require('path');
 const MOUNTAINS_FILE = path.join(__dirname, '..', 'data', 'mountains.js');
 const OUT_FILE = path.join(__dirname, '..', 'data', 'restaurant-ratings.js');
 const CALL_DELAY_MS = 200;
-const KAKAO_RADIUS_M = 5000;
+const KAKAO_RADII_M = [5000, 10000, 15000]; // 런타임 RESTAURANT_RADII_M과 동일
+const KAKAO_MIN_RESULTS = 5;                // 런타임 RESTAURANT_MIN_RESULTS와 동일
 const GOOGLE_MATCH_RADIUS_M = 500;
 const SIMILARITY_THRESHOLD = 0.45;
 
@@ -81,16 +76,23 @@ function isNameMatch(a, b) {
   return similarity(na, nb) >= SIMILARITY_THRESHOLD || includesEither(na, nb);
 }
 
-// ── 카카오 로컬 API ──────────────────────────────────────────────
+// ── 카카오 로컬 API (5→10→15km 확장, 런타임과 동일 로직) ─────────
 async function fetchKakaoRestaurants(kakaoKey, lat, lng) {
-  const res = await fetch(
-    `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=FD6&x=${lng}&y=${lat}&radius=${KAKAO_RADIUS_M}`,
-    { headers: { Authorization: `KakaoAK ${kakaoKey}` } }
-  );
-  await sleep(CALL_DELAY_MS);
-  if (!res.ok) throw new Error(`카카오 API 오류 ${res.status}`);
-  const data = await res.json();
-  return (data.documents || []).slice(0, 5);
+  let docs = [];
+  let radiusUsed = KAKAO_RADII_M[0];
+  for (const radius of KAKAO_RADII_M) {
+    const res = await fetch(
+      `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=FD6&x=${lng}&y=${lat}&radius=${radius}`,
+      { headers: { Authorization: `KakaoAK ${kakaoKey}` } }
+    );
+    await sleep(CALL_DELAY_MS);
+    if (!res.ok) throw new Error(`카카오 API 오류 ${res.status}`);
+    const data = await res.json();
+    docs = data.documents || [];
+    radiusUsed = radius;
+    if (docs.length >= KAKAO_MIN_RESULTS) break;
+  }
+  return { docs: docs.slice(0, 5), radiusUsed };
 }
 
 // ── Google Places Text Search (New) v1 ──────────────────────────
@@ -145,14 +147,17 @@ async function main() {
     const m = mountains[i];
     console.log(`[${i + 1}/${mountains.length}] ${m.name}`);
 
-    let restaurants;
+    let kakaoResult;
     try {
-      restaurants = await fetchKakaoRestaurants(kakaoKey, m.lat, m.lng);
+      kakaoResult = await fetchKakaoRestaurants(kakaoKey, m.lat, m.lng);
     } catch (e) {
       console.warn(`  ⚠️ 카카오 조회 실패: ${e.message}`);
       kakaoFailed++;
       continue;
     }
+
+    const { docs: restaurants, radiusUsed } = kakaoResult;
+    console.log(`  반경 ${radiusUsed / 1000}km → ${restaurants.length}개 식당`);
 
     for (const r of restaurants) {
       const name = r.place_name;
